@@ -1,0 +1,41 @@
+short main descrip
+
+2 folders, 1 data, 1 git
+
+head-folder, containing the data folder and the program folder. the data folder is just storage, while the program folder is a git with branches for the steps. each of the steps always just add and commit the final product of step. in the programs on the git main i can just say used_data = ~/head/data/... and therefore no data is needed in the program-git-folder, is this right?
+
+
+
+final thing
+
+head
+	/data
+		/czi
+		/png
+		/rgb-split
+		/pic-split
+		/yolo
+		/coordinates
+	
+
+	/program
+		main.py		# git
+				
+		*branches	# all other programs stay the same, only 1 changed
+		step_czi
+		step_rgb
+		step_split
+	
+
+short workflow:
+in main
+git checkout -b step1			# branch for only step1 improvements
+work step1				# only def functions, load in main.py
+add, commit, checkout main, merge
+
+git checkout -b stepw
+work step2
+add, commit, checkout main, merge
+
+test step1 + step2 in main
+
