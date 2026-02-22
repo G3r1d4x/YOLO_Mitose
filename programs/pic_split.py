@@ -34,7 +34,7 @@ def create_tile(image, y_o, x_o, y_name, x_name):     # Eingabe: Bilddatei(czi.r
     # 10.02.2026        
     set_x(tile_id, x_o)
     set_y(tile_id, y_o)
-    name = 'tile_' + y_name + '_' + x_name
+    name = 'tile_' + str(y_name) + '_' + str(x_name)
     set_name(tile_id, name)
 
     return(np.array(tile))
@@ -56,7 +56,7 @@ def create_line(image, y_o, y_name):     #create_tile auf steps in line
             x_o = x_max - 640
             # print('letzter start : ', x_o)
         # print('x_o = ', x_o)
-        tile = create_tile(image, y_o, x_o)   # y als line-koordinate unverändert
+        tile = create_tile(image, y_o, x_o, y_name, x_name)   # y als line-koordinate unverändert
         line.append(tile)
         
         
@@ -95,6 +95,7 @@ def create_image(image):    # Eingabe: Bilddatei(czi.read_image), rest in unterf
         if y_max - y_o == 640:
             # print('x-Werte ', x_o, ' über : ', x_max)
             print('end')
+            print('~~~~~~~~~~~~~~~~~~~~')
             return(np.array(full_im))
             
             break                   #nach ende der line und zufügen zum gesamt
@@ -107,50 +108,52 @@ def create_image(image):    # Eingabe: Bilddatei(czi.read_image), rest in unterf
         y_name += 1
 
 
-# Ablauf
-# create_image
-#   y_0 = 
-#   y_name =
-#       create_line(y_0)
-#       x_0 =
-#       x_name =
-#           create_tile(y_0, x_0)
-
-
-
-
-def save_img(full_im, folder, picture):
+def save_img(name, take_path, save_path):
+    
+    img_name = str(take_path) + '/' + name + '.png'
+    img, tile_id = load_img(img_name)
+    print('splitting : ', name)
+    full_im = create_image(img)
+    
+    try: 
+        os.mkdir((save_path) / str(name))
+        
+    except OSError:
+        print('exists')     
     for y in range(len(full_im)):       # y-line im gesamt
         for x in range(len(full_im[y])):        # x-column in y-line
             im = Image.fromarray(full_im[y][x])
-            set_name(tile_id, 'tile_' + str(y) + '_' + str(x))
-            im.save(str(folder) + str(picture) + '_tile_' + str(y) + '_' + str(x) + '.png')
+            # set_name(tile_id, 'tile_' + str(y) + '_' + str(x))
+            im.save((save_path) / (str(name)) / ('tile_' + str(y) + '_' + str(x) + '.png'))
 
 
-img_name_single = 'rgb_pic_04'
+def split_directory(take_path, save_path):
+    for pic in os.listdir(take_path):                       # name pic.png
+        single_pic = str(pic[:-4])                          # name - .png
+        img_name = str(take_path) + '/' + single_pic + '.png'
+        
+        img_name_check = Path(img_name)
+        if img_name_check.is_file():
+            print(single_pic, '-directory exists')
+        else:
+            
+            img, tile_id = load_img(img_name)
+            full_im = create_image(img)
+            save_img(full_im, save_path, single_pic)
 
-img_name = '/mnt/myssd/home/Uni-Zeug/arbeit/MA_Mrowka/MA_Program/tests/rgb_test/' + img_name_single + '.png'
-img = Image.open(img_name)
-
-img = np.array(img) 
-full_im = create_image(img)
-
-savefolder = '/mnt/myssd/home/Uni-Zeug/arbeit/MA_Mrowka/MA_Program/tests/split_test/'
-
-img, tile_id = load_img(img_name)
-
-height = img.height
-width  = img.width
-
-img = np.array(img) 
+            
 
 path = Path(__file__).resolve().parent.parent
 data_path = path/'data'
 take_path = data_path/'rgb_data'
 save_path = data_path/'split_data'
 
+image_name = 'rgb_pic_04'
 
-save_img(full_im, save_path, img_name_single)
+save_img(image_name, take_path, save_path)
+
+split_directory(take_path, save_path)
+
 
 
 
@@ -170,7 +173,7 @@ CREATE TABLE IF NOT EXISTS tiles (
     y0 INTEGER,
     filename TEXT
 )
-""")
+""")                # create with thingies
 conn.commit()       # tile_id bei start gesetzt
 
 def new_tile():
