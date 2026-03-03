@@ -2,6 +2,7 @@ import numpy as np
 import os
 from PIL import Image, PngImagePlugin
 from pathlib import Path
+import database.py as database
 
 
 #%% spaltprozess
@@ -13,8 +14,9 @@ from pathlib import Path
 def load_img(img_name):
     img = Image.open(img_name)
     img = np.array(img)
-    tile_id = new_tile()
-    return img, tile_id
+    img_id = new_img()
+    set_imgname(img_id, img_name)
+    return img
 
 
 # wichti im Image : Dimensionen [y][x]
@@ -31,11 +33,12 @@ def create_tile(image, y_o, x_o, y_name, x_name):     # Eingabe: Bilddatei(czi.r
             tilerow.append(image[y][x])     # (640,y)-array
             
         tile.append(tilerow)                # 640 x (640,1)-array = 640 x 640
-    # 10.02.2026        
+    # 10.02.2026       
+    tile_id = new_tile()
     set_x(tile_id, x_o)
     set_y(tile_id, y_o)
     name = 'tile_' + str(y_name) + '_' + str(x_name)
-    set_name(tile_id, name)
+    set_filename(tile_id, name)
 
     return(np.array(tile))
                     # data type (1,1,640)?
@@ -111,7 +114,7 @@ def create_image(image):    # Eingabe: Bilddatei(czi.read_image), rest in unterf
 def save_img(name, take_path, save_path):
     
     img_name = str(take_path) + '/' + name + '.png'
-    img, tile_id = load_img(img_name)
+    img = load_img(img_name)
     print('splitting : ', name)
     full_im = create_image(img)
     
@@ -137,7 +140,7 @@ def split_directory(take_path, save_path):
             print(single_pic, '-directory exists')
         else:
             
-            img, tile_id = load_img(img_name)
+            img = load_img(img_name)
             full_im = create_image(img)
             save_img(full_im, save_path, single_pic)
 
@@ -157,69 +160,4 @@ split_directory(take_path, save_path)
 
 
 
-#%% Metadaten
 
-# 06.02.2026
-# database
-import sqlite3
-
-conn = sqlite3.connect('tiles.db')
-cur = conn.cursor()
-
-cur.execute("""
-CREATE TABLE IF NOT EXISTS tiles (
-    tile_id INTEGER PRIMARY KEY,
-    x0 INTEGER,
-    y0 INTEGER,
-    filename TEXT
-)
-""")                # create with thingies
-conn.commit()       # tile_id bei start gesetzt
-
-def new_tile():
-    cur.execute("INSERT INTO tiles DEFAULT VALUES")
-    conn.commit()
-    return cur.lastrowid
-
-def set_x(tile_id, x0):
-    cur.execute("UPDATE tiles SET x0=? WHERE tile_id=?", (x0, tile_id))
-    conn.commit()
-
-def set_y(tile_id, y0):
-    cur.execute("UPDATE tiles SET y0=? WHERE tile_id=?", (y0, tile_id))
-    conn.commit()
-
-def set_name(tile_id, name):
-    cur.execute(
-        "UPDATE tiles SET filename=? WHERE tile_id=?",
-        (name, tile_id)
-    )
-    conn.commit()
-
-def get_tile(tile_id):
-    cur.execute("SELECT x0, y0 FROM tiles WHERE tile_id=?", (tile_id,))
-    return cur.fetchone()
-
-
-
-# späteres speichern
-
-x0, y0 = get_tile(tile_id)
-
-pnginfo = PngImagePlugin.PngInfo()
-pnginfo.add_text("x0", str(x0))
-pnginfo.add_text("y0", str(y0))
-
-
-# für czi
-
-full_czi = sqlite3.connect('local_czi.db')
-czi_cur = full_czi.cursor()
-cur.execute('''
-CREATE TABLE IF NOT EXISTS images(
-    image_id INTEGER PRIMARY KEY
-    
-    )   
-''')
-
-full_czi.commit()
