@@ -3,15 +3,14 @@ import sqlite3
 conn = sqlite3.connect('czi_imgs_tiles.db')
 cur = conn.cursor()
 
-cur.execute('''
-CREATE TABLE IF NOT EXISTS czis (
-	czi_id INTEGER PRIMARY KEY,
-	czi_name TEXT
-)
-''')
-conn.commit()
-
 def new_czi(czi_name):                                          # for czis
+    cur.execute('''
+    CREATE TABLE IF NOT EXISTS czis (
+    	czi_id INTEGER PRIMARY KEY,
+    	czi_name TEXT UNIQUE
+    )
+    ''')
+    conn.commit()                                     # for czis
     cur.execute("INSERT INTO czis (czi_name) VALUES (?)", (czi_name,))
     conn.commit()
     return cur.lastrowid
@@ -28,17 +27,18 @@ def look_czis():
 
 # for images
 
-cur.execute("""
-CREATE TABLE IF NOT EXISTS images (
-    img_id INTEGER PRIMARY KEY,
-    img_name TEXT,
-    czi_id INTEGER,
-    FOREIGN KEY (czi_id) REFERENCES czi(czi_id)
-)
-""")
-conn.commit()
+
 
 def new_img(img_name):                                          # for images
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS images (
+        img_id INTEGER PRIMARY KEY,
+        img_name TEXT,
+        czi_id INTEGER,
+        FOREIGN KEY (czi_id) REFERENCES czi(czi_id)
+    )
+    """)
+    conn.commit()
     cur.execute("INSERT INTO images (img_name) VALUES (?)", (img_name,))
     conn.commit()
     return cur.lastrowid
@@ -59,19 +59,20 @@ def look_imgs():
 
 # for tiles
 
-cur.execute("""
-CREATE TABLE IF NOT EXISTS tiles (
-    tile_id INTEGER PRIMARY KEY,
-    x0 INTEGER,
-    y0 INTEGER,
-    tile_name TEXT,
-    img_id INTEGER,
-    FOREIGN KEY (img_id) REFERENCES images(img_id)
-)
-""")
-conn.commit()
 
-def new_tile(tile_name, x0, y0):                   
+
+def new_tile(tile_name, x0, y0):       
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS tiles (
+        tile_id INTEGER PRIMARY KEY,
+        x0 INTEGER,
+        y0 INTEGER,
+        tile_name TEXT,
+        img_id INTEGER,
+        FOREIGN KEY (img_id) REFERENCES images(img_id)
+    )
+    """)
+    conn.commit()            
     cur.execute("INSERT INTO tiles (tile_name, x0, y0) VALUES (?)", (tile_name, x0, y0))
     conn.commit()
     return cur.lastrowid
