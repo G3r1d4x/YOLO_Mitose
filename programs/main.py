@@ -15,76 +15,90 @@ import sqlite3
 import math
 import cvzone
 from ultralytics import YOLO
-
-
-# import own programs
-
-import czi_read
-import rgb_split
-import pic_split
-import yolo
-import coords
-
-
-
+import czitools
+import sys
 
 # create directories
 
 path = Path(__file__).resolve().parent.parent
-data_path = path/'data'
+sys.path.append(str(path))
+programs = path/'programs/'
+data_path = path/'data/'
+
+# import own programs
+
+from programs.databases import database as db # import aus programs
+from programs.read_czi import czi_read as czi_read
+import programs.rgb_split.rgb_split as rgb_split
+# import pic_split.pic_split
+# import yolo.yolo
+# import coords.coords
+
+# create/activate database
+# cd programs
+
+conn = sqlite3.connect('czi_imgs_tiles.db')
+cur = conn.cursor()
+
+
+#%% czi part
+
+# preparing directory to find czi
 
 
 
+# save czi in database
+
+def czi_in_db():
+    db.look_czis_list()
+    print('Is your czi in the list?')
+    check = input('If no, press 0 : ')
+    if check == '0':
+
+        czi_name = input('Your czis name : ')   # doesnt need string input
+        db.new_czi(czi_name)
+        
+    else:
+        return
 
 
+# choose czi from list
 
+def choose_czi():
 
-#%% preparing directory to find czi
+    cur.execute("SELECT czi_name FROM czis")        # benötigt vorher bereits ein new_czi
+    result = cur.fetchall()
+    
+    for (i, row) in enumerate(result, start=1):
+        print(i, row[0])
+    
+    n = int(input('Which czi-file? '))
+    
+    return(result[n-1][0])          # returns name
+    
 
+# czi_name = 'B3+CHIR_d2x2-FAv-Spy650.czi'        # here to test
 
+def display_channels_main():
+    path_czi = data_path/'czi_data/' # Ordnerpfad zu den czi
+    czi_name = choose_czi()
+    czi_read.display_channels(czi_name, path_czi)
+    
 
-path_files = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe()))) + '/CZI_Files/' # Ordnerpfad zu den czi
-files = []
-for file in os.listdir(path_files):
-    if file.endswith('.czi'):
-        files.append(file)      # czi-namen
+# read new czi to img
 
-# print(files)
-
-
-# aus data-ordner
-
-
-
-
-
-
-#%% import own programs from others with __init__.py in it
-
-# from folder import py
-
-
-#%% czi-part
-from P01_CZI import czi_look_test
-# from P02_RGB_Split import RGB_split_test
-# from P04_PIC_Split import pic_split_test
-
-czi_look_test.imsave(path_files + files[0], path_files)     # erste czi auslesen
+def czi_read_main(path):
+    czi_name = choose_czi()
+    czi_read.czisave(czi_name , path)     # erste czi auslesen
 
 
 #%% RGB-Part
 
 
-
-
-
-
-
-
-
-
-
-
+def rgb_split_main(data_path):
+    take_path = data_path/'pics_data/'
+    save_path = data_path/'rgb_data'
+    rgb_split.imsplitsave(take_path, save_path)
 
 
 
