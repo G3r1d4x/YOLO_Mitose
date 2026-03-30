@@ -37,7 +37,7 @@ import programs.rgb_split.rgb_split as rgb_split
 # create/activate database
 # cd programs
 
-conn = sqlite3.connect('czi_imgs_tiles.db')
+conn = sqlite3.connect('databases/czi_imgs_tiles.db')
 cur = conn.cursor()
 
 
@@ -67,6 +67,7 @@ def czi_in_db():
 def choose_czi():
 
     cur.execute("SELECT czi_name FROM czis")        # benötigt vorher bereits ein new_czi
+    conn.commit()
     result = cur.fetchall()
     
     for (i, row) in enumerate(result, start=1):
@@ -83,7 +84,7 @@ def display_channels_main():
     path_czi = data_path/'czi_data/' # Ordnerpfad zu den czi
     czi_name = choose_czi()
     czi_read.display_channels(czi_name, path_czi)
-    
+    return czi_name
 
 # read new czi to img
 
@@ -96,8 +97,18 @@ def czi_read_main(path):
 
 
 def rgb_split_main(data_path):
-    take_path = data_path/'pics_data/'
-    save_path = data_path/'rgb_data'
+    czi_name = display_channels_main()
+    channel = str(input('Which channel? '))
+    take_path = data_path/('pics_data/' + czi_name + '/channel_' + channel)              # takes everything, needs specific img/czi
+    save_path = data_path/('rgb_data/' + czi_name + '/channel_' + channel)      # add mkdir
+    try:        
+        try:
+            os.mkdir(save_path)
+        except:
+            os.mkdir(data_path/('rgb_data/' + czi_name))
+            os.mkdir(save_path)
+    except:
+        print(str(save_path) + ' exists')
     rgb_split.imsplitsave(take_path, save_path)
 
 
