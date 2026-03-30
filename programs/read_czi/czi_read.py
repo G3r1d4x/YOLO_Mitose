@@ -1,0 +1,206 @@
+# changes only in branch 01_czi_read
+
+import aicspylibczi as asczi
+import numpy as np
+import matplotlib.pyplot as plt
+import os
+from PIL import Image
+from pathlib import Path
+
+# path = Path(__file__).resolve().parent.parent       # path to 'programs/'
+# os.chdir(path)
+# import databases.database as db
+
+# conn = sqlite3.connect('czi_imgs_tiles.db')
+# cur = db.conn.cursor()
+
+# cur.execute("SELECT czi_name FROM czis")
+# result = cur.fetchall()
+# for row in result:
+#     czi_namelist.append(str(row[0]))        # have list of existing read czis
+    
+    
+def read_czi(czi_name, path):
+    czi_path = path/'data/czi_data'
+    czi_namelist = os.listdir(czi_path)
+    while True:
+        # if not in namelist:
+        
+        if czi_name in czi_namelist:
+
+            czi_here = asczi.CziFile(str(czi_path) +'/' + str(czi_name))
+            czi_part, _ = czi_here.read_image()
+            
+            return czi_part
+            
+            break
+        
+        else:
+            
+            import programs.databases.database as db
+
+            # czi_namelist.append(czi_name)
+        
+            db.new_czi(str(czi_name))           # needs to be in if or be not in namelist bc UNIQUE rule
+            
+            czi_here = asczi.CziFile(str(czi_path) + '/' + str(czi_name))
+            czi_part, _ = czi_here.read_image()
+
+            return czi_part
+
+def imarr(tile, time, channel):
+    # print('tile = ', tile)
+    imgarr = tile[0, 0, time, channel, 0, :, ]    # dims = HSTCZYX
+
+
+def half_size(image_arr):
+    
+    y, x = image_arr.shape[-2:]
+    
+    x_even = x//2*2
+    y_even = y//2*2
+    x_small = int(x_even/2)
+    y_small = int(y_even/2)
+    
+    # https://stackoverflow.com/questions/4624112/grouping-2d-numpy-array-in-average/4624923#4624923
+    
+    image_arr_small = image_arr[..., :y_small, :x_small]
+    
+    img_small = image_arr_small.reshape(*image_arr_small.shape[:-2], int(y_small), int(x_small))
+    
+    # img_small = image_arr.reshape(int(x_small), int(y_small)).mean(4).mean(1)
+    
+    return img_small
+
+
+def display_channels(czi_name, data_path):          # path to /czi_data
+    czi_path = data_path/str(czi_name)
+    czi_here = asczi.CziFile(str(czi_path))
+    num_channels = czi_here.get_dims_shape()[0]['C'][1]
+    czi_part, _ = czi_here.read_image()
+    channel_images = []
+    for c in range(num_channels):
+        channel_imgarr = czi_part[0, 0, 0, c, 0, :, ]    # dims = HSTCZYX
+        channel_images.append(channel_imgarr)
+    display_images = []
+    for img in channel_images:
+        img_small = half_size(img)
+        img_channel = Image.fromarray(img_small*100)
+        # img_channel.show() # title = (str('channel ' + str(channel_images.index(img)))))
+        display_images.append(img_channel)
+    n = 0
+    for img in display_images:
+        plt.figure(n)
+        plt.imshow(img, cmap='gray')
+        plt.title(czi_name + ' / channel ' + str(n+1))
+        plt.axis('off')
+        plt.show()
+        n+=1
+
+
+def imarr_time(tile, time, channel):
+    imgarr = tile[0, 0, time, channel-1, 0, :, ]    # dims = HSTCZYX
+    return imgarr
+
+def single_im(czi_name, number, path, channel):
+    single_im = imarr_time(read_czi(czi_name, path), number, channel)*100    # Verstärkt zum sichtbar machen, hoher kontrast jetzt
+    return single_im
+
+def zeitlist():
+    von = int(input('Aufnahme von Bild : '))
+    bis = int(input('Aufnahme bis Bild : '))
+    nums = np.linspace(von-1, bis-1, num=bis-von+1)     # pic-nummern zu list-index
+    return nums
+
+def list_ims(czi_name, path):
+    czi_here = asczi.CziFile(czi_name)
+    # used_czi = read_czi(czi_name)       # read_czi gibt nur tile, benötigt noch imarr auf alle angewandt
+    time = czi_here.get_dims_shape()[0]['T'][1]     # T zeigt (0,69)
+    print('Gesamtaufnahmen : ', time)
+    channel = int(input('Which channel to detect? '))
+    im_list = []
+    nums = zeitlist()
+    for n in nums:
+        im_list.append(single_im(czi_name, int(n), path, channel-1)) 
+    return nums, im_list        # https://www.geeksforgeeks.org/python/g-fact-41-multiple-return-values-in-python/
+       
+# 23.01.2026
+def imsave(czi_name, path):             
+    
+    data_path = path/'data/czi_data'            # appends path itself
+    czi_path = data_path/str(czi_name)
+    save_path = path/'data/pics_data'/czi_name
+    if not os.path.exists(save_path):
+        os.makedirs(save_path)
+         
+    nums, imlist = list_ims(czi_path, path)
+    
+    x = 0
+    for t in nums:
+        img = Image.fromarray(imlist[x])
+        
+        img.save((save_path) / ('pic_'+str(int(t+1)).zfill(2)+'.png'))  # zfill für 0X_ im Name, für sortiert bei RGB_split
+        x = x+1
+
+
+# 21.03.
+def czisave(czi_name, path):
+
+    data_path = path/'data/czi_data'            # appends path itself
+    czi_path = data_path/str(czi_name)
+    save_path = path/'data/pics_data'/czi_name
+    
+    try:
+        os.mkdir(save_path)
+    except FileExistsError:
+        print(str(czi_name) + ' saved')
+        if input('needs change (0 = no) ? ') == 0:
+            return
+
+    czi_here = asczi.CziFile(str(czi_path))
+    num_channels = czi_here.get_dims_shape()[0]['C'][1]
+    time = czi_here.get_dims_shape()[0]['T'][1]
+    czi_part, _ = czi_here.read_image()
+    
+    for c in range(num_channels):
+            channel_imgarr_all = czi_part[0, 0, :, c, 0, :, ]  # correct (69, 1557, 2290)
+            channel_name = '/channel_' + str(c+1)
+            channel_path = str(save_path) + channel_name
+            try:
+                os.mkdir(channel_path)
+            except FileExistsError: 
+                print(str(channel_name) + ' saved')
+                if input('needs change (0 = no) ? ') == 0:
+                    return
+            
+            for t in range(time):
+                img = Image.fromarray(channel_imgarr_all[t]*100)
+                img_name = ('/pic_'+str(int(t+1)).zfill(2)+'.png')
+                img.save(str(channel_path) +  img_name)
+                db.new_img(img_name, channel_name, czi_name)
+        
+        # save all imgs
+        
+            
+        
+    
+        
+
+
+# look path with
+# from pathlib import Path
+
+# BASE_DIR = Path(__file__).resolve().parent.parent	# .parent = program ; .parent.parent = /head
+# DATA_DIR = BASE_DIR / "data"
+
+# used_data = DATA_DIR / "raw" / "image1.czi"		# = /head/raw/image1.czi
+
+# czi_name = 'B2+CTRL_d2x2-FAv-Spy650.czi'
+
+path = Path(__file__).resolve().parent.parent.parent
+# # data_path = path/'data/czi_data/'
+# czi_path = data_path/str(czi_name)
+
+# tile = read_czi(path/czi_name, czi_namelist)
+
+# imsave(czi_name, path, czi_namelist)
