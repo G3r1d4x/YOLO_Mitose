@@ -12,7 +12,7 @@ def new_czi(czi_name):
     )
     ''')
     conn.commit()                                     # for czis
-    cur.execute("INSERT INTO czis (czi_name) VALUES (?)", (czi_name,))  # mby need if not in ...
+    cur.execute("INSERT INTO czis (czi_name) VALUES (?)", (str(czi_name),))  # mby need if not in ...
     conn.commit()
     return cur.lastrowid
 
@@ -28,10 +28,32 @@ def look_czis_list():
         print(row)
     conn.commit()
 
+def choose_czi():
+
+    cur.execute("SELECT czi_name FROM czis")        # benötigt vorher bereits ein new_czi
+    conn.commit()
+    result = cur.fetchall()
+    
+    for (i, row) in enumerate(result, start=1):
+        print(i, row[0])
+    
+    n = int(input('Which czi-file? '))
+    
+    return(result[n-1][0])          # returns name in str
+
+def get_czis_id(czi_name):      # czi_name is from choose_czi
+    cur.execute("SELECT czi_id FROM czis WHERE czi_name=?", (czi_name, ))
+    conn.commit()
+    result = cur.fetchall()
+    return int(result[0][0])
+    
+
 #%% for images
 
 
 def new_img(img_name, channel, czi_name):
+    czi_name = str(czi_name)
+    img_name = str(img_name)
     cur.execute("""
     CREATE TABLE IF NOT EXISTS images (
         img_id INTEGER PRIMARY KEY,
@@ -39,13 +61,12 @@ def new_img(img_name, channel, czi_name):
         czi_id INTEGER,
         czi_name TEXT,
         channel INTEGER,
-        UNIQUE (img_name, czi_id),
-        UNIQUE (img_name, channel),
+        UNIQUE (img_name, channel, czi_name),
         FOREIGN KEY (czi_id) REFERENCES czi(czi_id)
     )
     """)
     conn.commit()
-    cur.execute("INSERT INTO images (img_name, channel, czi_name) VALUES (?, ?, ?)", (img_name, channel, czi_name))
+    cur.execute("INSERT INTO images (img_name, channel, czi_name) VALUES (?, ?, ?)", (str(img_name), int(channel), str(czi_name)))
     conn.commit()
     return cur.lastrowid
 
@@ -78,7 +99,37 @@ def look_imgs_list():
 # SELECT FROM WHERE UNIQUE
 # https://www.sqlitetutorial.net/sqlite-where/
 
-def take_img(czi_name, channel, img_name):             # criteria
+def choose_img():
+    cur.execute("SELECT czi_name, channel, img_name FROM images")
+    conn.commit()
+    result = cur.fetchall()
+	
+    print('number   czi   channel   image') 
+    for (i, row) in enumerate(result, start=1):
+        print(i, row[0], row[1], row[2])
+    n = int(input('Which image file? '))    
+    img_tupel = result[n-1]	# tupel 
+    czi_here = img_tupel[0]
+    channel_here = img_tupel[1]
+    img_name_here = img_tupel[2]
+    return czi_here, channel_here, img_name_here
+
+def choose_img_id():
+    cur.execute("SELECT czi_name, channel, img_name FROM images")
+    conn.commit()
+    result = cur.fetchall()
+	
+    print('number   czi   channel   image') 
+    for (i, row) in enumerate(result, start=1):
+        print(i, row[0], row[1], row[2])
+    n = int(input('Which image file? '))
+    return(n)
+
+
+def take_img(img_here):             # img_here = choose_img = tuple
+    czi_name = img_here[0]
+    channel = img_here[1]
+    img_name = img_here[2]
     cur.execute("""SELECT * FROM images
                 WHERE czi_name=? AND
                 channel=? AND
@@ -91,11 +142,25 @@ def take_img(czi_name, channel, img_name):             # criteria
 
 
 
+def get_img_id(img_here):             
+    czi_name = img_here[0]
+    channel = img_here[1]
+    img_name = img_here[2]
+    cur.execute("""SELECT img_id FROM images
+                WHERE czi_name=? AND
+                channel=? AND
+                img_name=? """,
+                (czi_name, channel, img_name))
+    results = cur.fetchall()
+    return results[0][0]
+    conn.commit()
+
+
 
 #%% for tiles
 
 
-def new_tile(tile_name, x0, y0): 
+def new_tile(tile_name, x0, y0, img_id): 
     cur.execute("""
     CREATE TABLE IF NOT EXISTS tiles (
         tile_id INTEGER PRIMARY KEY,
@@ -108,7 +173,7 @@ def new_tile(tile_name, x0, y0):
     )
     """)
     conn.commit()                  
-    cur.execute("INSERT INTO tiles (tile_name, x0, y0) VALUES (?, ?, ?)", (tile_name, x0, y0))
+    cur.execute("INSERT INTO tiles (tile_name, x0, y0, img_id) VALUES (?, ?, ?,?)", (str(tile_name), x0, y0, str(img_id)))
     conn.commit()
     return cur.lastrowid
 
@@ -154,26 +219,26 @@ def get_tiles_from_image(img_id):          # works, gives names in list
     conn.commit()
 
 # coords from tile from spec image
-def get_coords_from_image_tile(tile_name, image_name):          # soll x0, y0
+def get_coords_from_image_tile(tile_name, image_id):          # soll x0, y0
     query = """
         SELECT t.x0, t.y0
         FROM tiles t
         JOIN images i ON i.img_id = t.img_id
-        WHERE t.filename = ? AND i.img_name = ?;
+        WHERE t.tile_name = ? AND i.img_id = ?;
     """
-    cur.execute(query, (tile_name, image_name))
+    cur.execute(query, (tile_name, image_id))
     xy = cur.fetchall()
     
-    return xy
+    return xy[0]
     conn.commit()
 
 # combined functions
 # all tile coords of img
-def get_coords_from_name(image_name):
-    img_tile_list = get_tiles_from_image(str(image_name))       # needs img_id
+def get_coords_from_image(img_id):
+    img_tile_list = get_tiles_from_image(img_id)       # needs img_id
     tile_coords_list = []
     for tile in img_tile_list:
-        tile_coords_list.append([tile, get_coords_from_image_tile(tile, image_name)])
+        tile_coords_list.append([tile, get_coords_from_image_tile(tile, img_id)])
     return tile_coords_list
     conn.commit()
 
@@ -193,7 +258,9 @@ def drop_table(table_name):
 # type : mitosis/apopnoe
 # 
 
-def new_point(xp, yp): 
+def new_point(img_id, coords):          # tupel from get_coords()
+    xp = coords[0]
+    yp = coords[1]
     cur.execute("""
     CREATE TABLE IF NOT EXISTS points (
         point_id INTEGER PRIMARY KEY,
@@ -206,7 +273,7 @@ def new_point(xp, yp):
     )
     """)
     conn.commit()                  
-    cur.execute("INSERT INTO points (point_type, xp, yp) VALUES (?, ?)", (xp, yp))
+    cur.execute("INSERT INTO points (xp, yp, img_id) VALUES (?, ?, ?)", (xp, yp, img_id))
     conn.commit()
     return cur.lastrowid
 
