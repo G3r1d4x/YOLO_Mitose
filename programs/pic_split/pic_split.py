@@ -4,6 +4,14 @@ from PIL import Image
 from pathlib import Path
 import sqlite3
 
+# path = Path(__file__).resolve().parent.parent.parent       # path to 'programs/'
+# os.chdir(path)
+# import programs.databases.database as db
+
+# data_path = path/'data'
+# czi_example = 'B2+CTRL_d2x2-FAv-Spy650.czi/channel_2'
+# take_path = data_path/'rgb_data'/czi_example
+# save_path = data_path/'split_data'/czi_example
 
 
 #%% spaltprozess
@@ -12,20 +20,18 @@ import sqlite3
 # take 640, move 500
 
 
-def load_img(img_name):
+def load_img(img_name, channel, czi_name):
+    import programs.databases.database as db
+    
     img = Image.open(img_name)
     img = np.array(img)
-    
-    conn = sqlite3.connect('czi_imgs_tiles.db')
-    cur = conn.cursor()
-    db.new_img(img_name)
 
     return img
 
 
 # wichti im Image : Dimensionen [y][x]
 
-def create_tile(image, y_o, x_o, y_name, x_name):     # Eingabe: Bilddatei(czi.read_image), Startpixel, Endpixel, name für tile
+def create_tile(image, y_o, x_o, img_id):     # Eingabe: Bilddatei(czi.read_image), Startpixel, Endpixel, name für tile , y_name, x_name
     tile=[]
     x_top = x_o + 640
     y_top = y_o + 640
@@ -38,16 +44,16 @@ def create_tile(image, y_o, x_o, y_name, x_name):     # Eingabe: Bilddatei(czi.r
             
         tile.append(tilerow)                # 640 x (640,1)-array = 640 x 640
 
-    conn = sqlite3.connect('czi_imgs_tiles.db')
-    cur = conn.cursor()
+    import programs.databases.database as db
     tilename = str('tile_' + str(y_o) + '_' + str(x_o) + '.png')
-    db.new_tile(tilename, x_o, y_o)
+    
+    db.new_tile(tilename, x_o, y_o, img_id)       # needs img_id
 
     return(np.array(tile))
                     # data type (1,1,640)?
 
 
-def create_line(image, y_o, y_name):     #create_tile auf steps in line
+def create_line(image, y_o, y_name, img_id):     #create_tile auf steps in line
                                                         # ist array mit tiles als subarrays
     line = []
     
@@ -62,7 +68,8 @@ def create_line(image, y_o, y_name):     #create_tile auf steps in line
             x_o = x_max - 640
             # print('letzter start : ', x_o)
         # print('x_o = ', x_o)
-        tile = create_tile(image, y_o, x_o, y_name, x_name)   # y als line-koordinate unverändert
+
+        tile = create_tile(image, y_o, x_o, img_id)   # y als line-koordinate unverändert
         line.append(tile)
         
         
@@ -82,7 +89,7 @@ def create_line(image, y_o, y_name):     #create_tile auf steps in line
         # x_max soll später die gesamte breite sein
         
 
-def create_image(image):    # Eingabe: Bilddatei(czi.read_image), rest in unterfunktionen
+def create_image(image, img_id):    # Eingabe: Bilddatei(czi.read_image), rest in unterfunktionen
  
     full_im = []            # array of line-arrays of tile-array
     
@@ -95,7 +102,7 @@ def create_image(image):    # Eingabe: Bilddatei(czi.read_image), rest in unterf
         if y_max - y_o < 640:       # wie in line
             y_o = y_max - 640
     
-        single_line = create_line(image, y_o, y_name)         
+        single_line = create_line(image, y_o, y_name, img_id)         
         full_im.append(single_line)
         
         if y_max - y_o == 640:
@@ -114,11 +121,11 @@ def create_image(image):    # Eingabe: Bilddatei(czi.read_image), rest in unterf
         y_name += 1
 
 
-def save_img(name, take_path, save_path):
+def save_img_name(name, take_path, save_path):
     
     img_name = str(take_path) + '/' + name + '.png'
-    img = load_img(img_name)
     print('splitting : ', name)
+    img = load_img(img_name)
     full_im = create_image(img)
     
     try: 
@@ -133,29 +140,54 @@ def save_img(name, take_path, save_path):
             im.save((save_path) / (str(name)) / ('tile_' + str(y) + '_' + str(x) + '.png'))
             
 
-def split_directory(take_path, save_path):
-    for pic in os.listdir(take_path):                       # name pic.png
-        single_pic = str(pic[:-4])                          # name - .png
-        img_name = str(take_path) + '/' + single_pic + '.png'
+
+def save_img(img, name, take_path, save_path, img_id):
+    
+    print('splitting : ', name)
+    full_im = create_image(img, img_id)
+    
+    # print(name, ' splitted')
+    
+    try: 
+        os.mkdir((save_path) / str(name))
         
-        img_name_check = Path(img_name)
-        if img_name_check.is_file():
-            print(single_pic, '-directory exists')
-        else:
+    except OSError:
+        print('exists')  
+    
+    for y in range(len(full_im)):       # y-line im gesamt
+        for x in range(len(full_im[y])):        # x-column in y-line
+            im = Image.fromarray(full_im[y][x])
+            # set_name(tile_id, 'tile_' + str(y) + '_' + str(x))
             
-            img = load_img(img_name)
-            full_im = create_image(img)
-            save_img(full_im, save_path, single_pic)
+            im.save((save_path) / (str(name)) / ('tile_' + str(y) + '_' + str(x) + '.png'))
+            
 
 
 
-# path = Path(__file__).resolve().parent.parent.parent
+def split_directory(take_path, save_path, channel, czi_name):
+    import programs.databases.database as db # needed in main
+    for pic in os.listdir(take_path):                       # name pic.png
+        single_pic_name = str(pic[:-4])                          # name - .png
+        img_name = str(take_path) + '/' + single_pic_name + '.png'
+        
+        
+        # img_name_check = Path(img_name)
+        # if img_name_check.is_file():
+        #     print(single_pic, '-directory exists')
+        # else:
+            
+        img = load_img(img_name, channel, czi_name)
+        
+        database_name = single_pic_name[4:]
+        
+        img_here = tuple([czi_name, channel, database_name])
+        img_id = db.get_img_id(img_here)
+        
+        # print('image tiles created')
+        save_img(img, single_pic_name, take_path, save_path, img_id)
 
-# import programs.databases.database as db
+        # print('image saved')
 
-# data_path = path/'data'
-# take_path = data_path/'rgb_data'
-# save_path = data_path/'split_data'
 
 # image_name = 'rgb_pic_04'
 
