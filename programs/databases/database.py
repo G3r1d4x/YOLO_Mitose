@@ -219,14 +219,14 @@ def get_tiles_from_image(img_id):          # works, gives names in list
     conn.commit()
 
 # coords from tile from spec image
-def get_coords_from_image_tile(tile_name, image_id):          # soll x0, y0
+def get_coords_from_image_tile(tile_name, img_id):          # soll x0, y0
     query = """
         SELECT t.x0, t.y0
         FROM tiles t
         JOIN images i ON i.img_id = t.img_id
         WHERE t.tile_name = ? AND i.img_id = ?;
     """
-    cur.execute(query, (tile_name, image_id))
+    cur.execute(query, (tile_name, img_id))
     xy = cur.fetchall()
     
     return xy[0]
