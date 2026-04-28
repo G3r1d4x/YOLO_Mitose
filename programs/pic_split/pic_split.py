@@ -107,7 +107,7 @@ def create_image(image, img_id):    # Eingabe: Bilddatei(czi.read_image), rest i
         
         if y_max - y_o == 640:
             # print('x-Werte ', x_o, ' über : ', x_max)
-            print('end')
+            print('end image ', img_id)
             print('~~~~~~~~~~~~~~~~~~~~')
             return(np.array(full_im))
             
@@ -166,7 +166,8 @@ def save_img(img, name, take_path, save_path, img_id):
 
 def split_directory(take_path, save_path, channel, czi_name):
     import programs.databases.database as db # needed in main
-    for pic in os.listdir(take_path):                       # name pic.png
+    listed_pics = sorted(os.listdir(take_path))
+    for pic in listed_pics:                       # name pic.png
         single_pic_name = str(pic[:-4])                          # name - .png
         img_name = str(take_path) + '/' + single_pic_name + '.png'
         
