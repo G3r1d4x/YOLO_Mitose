@@ -53,7 +53,7 @@ def imarr(tile, time, channel):
     imgarr = tile[0, 0, time, channel, 0, :, ]    # dims = HSTCZYX
 
 
-def half_size(image_arr):
+def half_size(image_arr):           # to display faster
     
     y, x = image_arr.shape[-2:]
     
@@ -140,7 +140,7 @@ def imsave(czi_name, path):
         img = Image.fromarray(imlist[x])
         
         img.save((save_path) / ('pic_'+str(int(t+1)).zfill(2)+'.png'))  # zfill für 0X_ im Name, für sortiert bei RGB_split
-        x = x+1
+        x += 1
 
 
 # 21.03.
@@ -210,8 +210,8 @@ def czisave(czi_name, path):
 
 # czi_name = 'B2+CTRL_d2x2-FAv-Spy650.czi'
 
-path = Path(__file__).resolve().parent.parent.parent
-# # data_path = path/'data/czi_data/'
+# path = Path(__file__).resolve().parent.parent.parent
+# data_path = path/'data/czi_data/'
 # czi_path = data_path/str(czi_name)
 
 # tile = read_czi(path/czi_name, czi_namelist)
