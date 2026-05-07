@@ -1,6 +1,8 @@
 # YOLO_Mitose
 The git for the current Master Thesis of Horst Gerhard Reglich. The path from czi to detected mitosis in one of its many pictures, seen by YOLO.
 
+Download this, put programs/ and data/ next to each other. Use main.py. Its path leads it to the directory above programs and data.
+
 Currently without czi-file in the czi_data folder, because it is too large to upload. 
 
 How to use:
