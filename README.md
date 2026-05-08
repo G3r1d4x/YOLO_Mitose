@@ -12,28 +12,28 @@ How to use:
 
 ## Needed packages
 
-conda-verion:
+### conda-verion:
 conda create --name yolo-mitosis
 
-conda install python 	# includes os, sqlite3, math, sys
-conda install pytorch::pytorch
-conda install anaconda::numpy
-conda install conda-forge::pathlib
-conda install conda-forge::aicspylibczi
-conda install conda-forge::opencv
-conda install conda-forge::pillow
-conda install conda-forge::ultralytics
+conda install python 	# includes os, sqlite3, math, sys  
+conda install pytorch::pytorch  
+conda install anaconda::numpy  
+conda install conda-forge::pathlib  
+conda install conda-forge::aicspylibczi  
+conda install conda-forge::opencv  
+conda install conda-forge::pillow  
+conda install conda-forge::ultralytics  
 
 conda activate yolo-mitosis
 
 
-pip-version:
-pip install python 	# includes os, sqlite3, math, sys
-pip install pytorch
-pip install numpy
-pip install pathlib
-pip install aicspylibczi
-pip install opencv
-pip install pillow
-pip install ultralytics
+### pip-version:  
+pip install python 	# includes os, sqlite3, math, sys  
+pip install pytorch  
+pip install numpy  
+pip install pathlib  
+pip install aicspylibczi  
+pip install opencv  
+pip install pillow  
+pip install ultralytics  
 
