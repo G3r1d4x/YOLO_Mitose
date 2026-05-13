@@ -1,0 +1,11 @@
+torch
+numpy
+pathlib
+os
+aicspylibczi
+opencv
+PIL
+sqlite3
+math
+ultralytics
+sys
