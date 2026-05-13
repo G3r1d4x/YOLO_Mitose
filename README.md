@@ -39,7 +39,7 @@ pip install ultralytics
 
 
 ### docker
-sudo docker build -t docker-image .
+sudo docker build -t docker-image . 
 sudo docker run -it --rm --name main docker-image
 
 
