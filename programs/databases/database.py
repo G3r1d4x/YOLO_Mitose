@@ -4,6 +4,13 @@ conn = sqlite3.connect('czi_imgs_tiles.db')
 cur = conn.cursor()
 
 
+
+def drop_table(table_name):
+    cur.execute(f'DROP TABLE "{table_name}"')
+    conn.commit()
+
+
+
 def new_czi(czi_name):     
     cur.execute('''
     CREATE TABLE IF NOT EXISTS czis (
@@ -115,13 +122,18 @@ def choose_img():
     return czi_here, channel_here, img_name_here
 
 def choose_img_id():
-    cur.execute("SELECT czi_name, channel, img_name FROM images")
+    czi_here = choose_czi()
+    channel = int(input('Which channel? '))
+    cur.execute("""SELECT img_name FROM images
+                WHERE czi_name=? AND
+                channel=? """,
+                (czi_here, channel))
     conn.commit()
     result = cur.fetchall()
 	
     print('number   czi   channel   image') 
     for (i, row) in enumerate(result, start=1):
-        print(i, row[0], row[1], row[2])
+        print(i, czi_here, channel, row[0])
     n = int(input('Which image file? '))
     return(n)
 
@@ -142,7 +154,7 @@ def take_img(img_here):             # img_here = choose_img = tuple
 
 
 
-def get_img_id(img_here):             
+def get_img_id(img_here):           # img_here = choose_img = tuple
     czi_name = img_here[0]
     channel = img_here[1]
     img_name = img_here[2]
@@ -219,7 +231,7 @@ def get_tiles_from_image(img_id):          # works, gives names in list
     conn.commit()
 
 # coords from tile from spec image
-def get_coords_from_image_tile(tile_name, img_id):          # soll x0, y0
+def get_coords_from_image_tile(tile_name, img_id):          # gives x0, y0
     query = """
         SELECT t.x0, t.y0
         FROM tiles t
@@ -229,7 +241,7 @@ def get_coords_from_image_tile(tile_name, img_id):          # soll x0, y0
     cur.execute(query, (tile_name, img_id))
     xy = cur.fetchall()
     
-    return xy[0]
+    return xy#[0]
     conn.commit()
 
 # combined functions
@@ -240,10 +252,6 @@ def get_coords_from_image(img_id):
     for tile in img_tile_list:
         tile_coords_list.append([tile, get_coords_from_image_tile(tile, img_id)])
     return tile_coords_list
-    conn.commit()
-
-def drop_table(table_name):
-    cur.execute(f'DROP TABLE "{table_name}"')
     conn.commit()
 
 #%% for points
@@ -306,8 +314,11 @@ def img_points(img_id):
     
     return rows
     conn.commit()
+    
+def look_img_points(img_id):
+    print(img_points(img_id))
 
-def look_points():
+def look_points_list():
     cur.execute("SELECT * FROM points")
     result = cur.fetchall()
     for row in result:
