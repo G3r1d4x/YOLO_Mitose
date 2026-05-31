@@ -2,34 +2,22 @@ import cv2
 from ultralytics import YOLO
 from pathlib import Path
 import os
+from PIL import Image, ImageDraw
+import numpy as np
 
-path = Path(__file__).resolve().parent.parent.parent       # path to 'programs/'
+
+path = Path(__file__).resolve().parent.parent.parent 
 os.chdir(path)
-import databases.database as db
+import programs.databases.database as db
 
-path = '/mnt/myssd/home/Uni-Zeug/arbeit/MA_Mrowka/MA_Program/'
+#%% funcs
 
-img_folder = path + 'tests/split_test/'
-img_name = 'rgb_pic_04_tile_2_2'
-img_path = img_folder + img_name + '.png'   # für mehr ausweiten, ggf zufällig/alle
-save_folder = path + 'tests/yolo_test/'
-
-img = cv2.imread(img_path)
-
-train61 = path + 'P04_YOLO/yolomodelle/train61/weights/last.pt'    # .pt == pretrained
-model = YOLO(train61)
-
-results = model(img)
-
-class_labels = ['apoptosis', 'mitosis']
-
-def give_coords(results, img):
+def give_coords(results):           # point coords in 640x640 tiles
+    coords_all = []
     for r in results:
-        coords_all = []
         boxes = r.boxes
         for box in boxes:
             coords_box = []
-            print('here box')
             x1, y1, x2, y2 = box.xyxy[0]                            # boxen bereits aus YOLO
             x1, y1, x2, y2 = int(x1), int(y1), int(x2), int(y2)     
             w, h = x2 - x1, y2 - y1
@@ -37,9 +25,64 @@ def give_coords(results, img):
             coords_box.append(int(mw))
             mh = y2 - h/2
             coords_box.append(int(mh))
-            coords_all.append(coords_box)
-        return coords_all
-            
+            coords_all.append(np.array(coords_box))     # array for later + tile_start
+            # print(coords_box)
+    return coords_all
+          
+    
+    
+    
+    
+def mark_coords(img, results):      # image + results
+    coords_all = give_coords(results)       # [coords]
+    img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    img = Image.fromarray(img_rgb)
+    draw = ImageDraw.Draw(img)
+    for c in coords_all:        # draw in coords
+        print(c)
+        # draw.circle(c, 1)
+    print('\n')    
+    
+    
+    
+    
+    
+#%% tests
+ 
+# path = Path(__file__).resolve().parent.parent.parent        # 
+# data_path = path/'data/'
+# long_path = 'B2+CTRL_d2x2-FAv-Spy650.czi/channel_2/rgb_pic_04'
+# take_path = data_path/'yolo_data'/long_path
+
+# train39 = path/'programs/yolo/yolomodelle/train39/weights/last.pt'    # .pt == pretrained
+# train61 = path/'programs/yolo/yolomodelle/train61/weights/last.pt'    # .pt == pretrained
+
+# model = YOLO(train61)
+
+# img = cv2.imread(take_path)
+# results = model(img)
+
+
+
+
+#%% test full list
+
+
+# tile_list = sorted(os.listdir(take_path))
+# full_list = []
+# for t in tile_list:
+# 	full_list.append(take_path/t)
+
+
+# for path_i in full_list:
+#     print(path_i)
+#     img = cv2.imread(path_i)
+#     results = model(img)
+#     mark_coords(img, results)
+    
+    
+
+# class_labels = ['apoptosis', 'mitosis']
 
 
 
@@ -54,15 +97,128 @@ def give_coords(results, img):
 
 
 
-
-#%% auf groß übertragen
-
-# tile[y][x]
-# coord_y = coord_y + 640*y
-# coord_x = coord_x + 640*x
-
-# letzes tile ?
-# noch startpunkte tiles?
-# globale variablen
+#%% put img together
 
 # metadaten
+
+# img_id_here = db.choose_img_id()          # choose img to show
+
+# for tiles in img_here
+# coord_list = db.get_coords_from_image(img_id_here)         # give all x0, y0 in list
+
+# can only get x0, y0 from database
+
+# read tiles as arrays
+
+# y0, x0 + y0, x1 
+# x += 540              # s. pic_split
+# if y0 rises:
+    # x0 = 0
+
+# for n in range(len(give_coords):
+    # [x0,y0] + give_coords[n]
+
+
+
+def tile_coords():
+    
+    full_coords = []        # list for all coords in img
+
+    for tile_name in short_tilenames:
+        coords_here = db.get_coords_from_image_tile(tile_name, img_id_here)     # check x/y order
+        print(tile_name, coords_here)
+        # get results
+        for c in give_coords(results):          # gives the pairs in []
+            c = np.array(c)
+            coords_here = np.array(coords_here)
+            full_coords.append(list(c + coords_here))
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    return(x, y)
+
+
+
+#%% addition list
+
+def img_coords(take_path):
+    
+    
+    tile_list = sorted(os.listdir(take_path))
+    short_tilenames = []
+    for t in tile_list:
+        short_name = t.rsplit('.', 1)[0]
+        short_tilenames.append(short_name)
+    
+    full_coords = []        # list for all coords in img
+    
+    img_id_here = db.choose_img_id()        # img must be chosen first
+        # dies here
+        # change in database.get_coords_from_image_tile xy[0] -> xy
+    
+    for tile_name in short_tilenames:
+        coords_here = db.get_coords_from_image_tile(tile_name, img_id_here)     # check x/y order
+        print(tile_name, coords_here)
+        # get results
+        for c in give_coords(results):          # gives the pairs in []
+            c = np.array(c)
+            coords_here = np.array(coords_here)
+            full_coords.append(list(c + coords_here))
+    
+    return(full_coords)
+   
+
+def img_coords_list(splitted_img_list, tile_basics, model):  # splitted_img_list == czi_tile_list
+                                        # tile_basics = [name, coords]
+    results_all = []
+    for i in range(len(splitted_img_list)):  # list of all images
+        curr_img = splitted_img_list[i][0]      # is array
+        results_img = []
+        t = 0
+        for l in range(len(curr_img)):
+            for c in range(len(curr_img[0])):
+                
+                curr_tile = curr_img[l][c]     # needs to get tile
+                
+                curr_name = tile_basics[t][0]
+                coords_start = np.array(tile_basics[t][1])      # arrays to eays + with coords
+                
+                in_tile = model(curr_tile)
+                
+                if len(in_tile) > 0:
+                    tile_coords = give_coords(in_tile)
+                    if len(tile_coords) > 0:
+                        tile_coords += coords_start
+                        results_img.append([curr_name, tile_coords])    # + coords_start
+                t += 1
+        results_all.append(results_img)
+        
+    return results_all          # type = list
+
+
+
+
+
+
+
+
+
+
+
+# full_coords in db.new_point()
+# needs list loop
+    # loop in main
+
+
+
+
+
+
+
+
