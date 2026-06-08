@@ -1,0 +1,12 @@
+version: '3.9'
+
+sevices:
+	app:
+		build: .
+		container_name: 'yolo_mitosis_dock'
+		
+		volumes:
+			- .:/MA_Program
+		
+		command: python programs/main.py
+
