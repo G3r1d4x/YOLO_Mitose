@@ -42,8 +42,8 @@ import programs.coords.coords as coords
 # create/activate database
 # cd programs
 
-conn = sqlite3.connect('czi_imgs_tiles.db')
-cur = conn.cursor()
+# conn = sqlite3.connect('czi_imgs_tiles.db')
+# cur = conn.cursor()
 
 
 #%% czi part
