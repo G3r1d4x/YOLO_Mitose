@@ -16,7 +16,7 @@ import math
 from ultralytics import YOLO
 import sys
 
-
+# test to create from phone
 
 
 # create directories
