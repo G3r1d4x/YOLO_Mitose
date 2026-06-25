@@ -1,34 +1,62 @@
-import sqlite3
+import mysql.connector
+import time
 
-conn = sqlite3.connect('czi_imgs_tiles.db')
-cur = conn.cursor()
+x = 0
+while True:
+    try:
+        conn = mysql.connector.connect(
+            host="localhost",
+            user="local_user",
+            password="wordpass",
+            database="czi_imgs_tiles",
+            autocommit=False,
+            connection_timeout=10,      # autokills after 10s no progress
+            use_pure=True
+        )
+        break
+    except Exception:
+        x += 1
+        time.sleep(5)
+        print("\033[A", end="\r")
+        print("\033[K", end="\r")
+        print('Loading ' + x*'#', end="")
+        if x == 45:
+            break
+    # except mysql.connector.Error as e:
+    #     print(e)
+cur = conn.cursor(buffered = True)
 
 
 
 def drop_table(table_name):
-    cur.execute(f'DROP TABLE "{table_name}"')
+    cur.execute(f"DROP TABLE IF EXISTS {table_name}")
     conn.commit()
+    
+def reset_tables():
+    for table_name in ['points', 'tiles', 'images', 'czis']:
+        drop_table(table_name)
 
 
+#%% for czis
 
 def new_czi(czi_name):     
     cur.execute('''
     CREATE TABLE IF NOT EXISTS czis (
-    	czi_id INTEGER PRIMARY KEY,
-    	czi_name TEXT UNIQUE
+    	czi_id INT AUTO_INCREMENT PRIMARY KEY,
+    	czi_name VARCHAR(255) UNIQUE
     )
     ''')
     conn.commit()                                     # for czis
-    cur.execute("INSERT INTO czis (czi_name) VALUES (?)", (str(czi_name),))  # mby need if not in ...
+    cur.execute("INSERT INTO czis (czi_name) VALUES (%s)", (str(czi_name),))  # mby need if not in ...
     conn.commit()
     return cur.lastrowid
 
 def set_czi_name(czi_id, name):
-    cur.execute("UPDATE czis SET czi_name=? WHERE czi_id=?", (name, czi_id))
+    cur.execute("UPDATE czis SET czi_name=%s WHERE czi_id=%s", (name, czi_id))
     conn.commit()
 
 def look_czis_list():
-    cur.execute("SELECT * FROM czis")
+    cur.execute("SELECT * FROM czis ORDER BY czi_id ASC")
     result = cur.fetchall()
     print('id, name')
     for row in result:
@@ -37,7 +65,7 @@ def look_czis_list():
 
 def choose_czi():
 
-    cur.execute("SELECT czi_name FROM czis")        # benötigt vorher bereits ein new_czi
+    cur.execute("SELECT czi_name FROM czis ORDER BY czi_id ASC")        # benötigt vorher bereits ein new_czi
     conn.commit()
     result = cur.fetchall()
     
@@ -49,7 +77,7 @@ def choose_czi():
     return(result[n-1][0])          # returns name in str
 
 def get_czis_id(czi_name):      # czi_name is from choose_czi
-    cur.execute("SELECT czi_id FROM czis WHERE czi_name=?", (czi_name, ))
+    cur.execute("SELECT czi_id FROM czis WHERE czi_name=%s", (czi_name, ))
     conn.commit()
     result = cur.fetchall()
     return int(result[0][0])
@@ -63,38 +91,38 @@ def new_img(img_name, channel, czi_name):
     img_name = str(img_name)
     cur.execute("""
     CREATE TABLE IF NOT EXISTS images (
-        img_id INTEGER PRIMARY KEY,
-        img_name TEXT,
-        czi_id INTEGER,
-        czi_name TEXT,
-        channel INTEGER,
-        UNIQUE (img_name, channel, czi_name),
-        FOREIGN KEY (czi_id) REFERENCES czi(czi_id)
+        img_id INT AUTO_INCREMENT PRIMARY KEY,
+        img_name VARCHAR(255),
+        czi_id INT,
+        czi_name VARCHAR(255),
+        channel INT,
+        
+        FOREIGN KEY (czi_id) REFERENCES czis(czi_id)
     )
     """)
-    conn.commit()
-    cur.execute("INSERT INTO images (img_name, channel, czi_name) VALUES (?, ?, ?)", (str(img_name), int(channel), str(czi_name)))
+    conn.commit()   # UNIQUE (img_name, channel, czi_name),
+    cur.execute("INSERT INTO images (img_name, channel, czi_name) VALUES (%s, %s, %s)", (str(img_name), int(channel), str(czi_name)))
     conn.commit()
     return cur.lastrowid
 
 def set_img_name(img_id, name):
-    cur.execute("UPDATE images SET img_name=? WHERE img_id=?", (name, img_id))
+    cur.execute("UPDATE images SET img_name=%s WHERE img_id=%s", (name, img_id))
     conn.commit()
 
 def set_img_channel(img_id, channel):
-    cur.execute("UPDATE images SET channel=? WHERE img_id=?", (channel, img_id))
+    cur.execute("UPDATE images SET channel=%s WHERE img_id=%s", (channel, img_id))
     conn.commit()
 
 def set_img_czi(img_id, czi_id):                     # tile part of image
-    cur.execute("UPDATE images SET czi_id=? WHERE img_id=?", (czi_id, img_id))
+    cur.execute("UPDATE images SET czi_id=%s WHERE img_id=%s", (czi_id, img_id))
     conn.commit()
 
 def set_img_czi_name(img_id, czi_name):                     # tile part of image
-    cur.execute("UPDATE images SET czi_name=? WHERE img_id=?", (czi_name, img_id))
+    cur.execute("UPDATE images SET czi_name=%s WHERE img_id=%s", (czi_name, img_id))
     conn.commit()
 
 def look_imgs_list():
-    cur.execute("SELECT * FROM images")
+    cur.execute("SELECT * FROM images ORDER BY img_id ASC")
     result = cur.fetchall()
     print('id, name, czi_id, czi_name, channel')
     for row in result:
@@ -125,8 +153,8 @@ def choose_img_id():
     czi_here = choose_czi()
     channel = int(input('Which channel? '))
     cur.execute("""SELECT img_name FROM images
-                WHERE czi_name=? AND
-                channel=? """,
+                WHERE czi_name=%s AND
+                channel=%s """,
                 (czi_here, channel))
     conn.commit()
     result = cur.fetchall()
@@ -143,9 +171,9 @@ def take_img(img_here):             # img_here = choose_img = tuple
     channel = img_here[1]
     img_name = img_here[2]
     cur.execute("""SELECT * FROM images
-                WHERE czi_name=? AND
-                channel=? AND
-                img_name=? """,
+                WHERE czi_name=%s AND
+                channel=%s AND
+                img_name=%s """,
                 (czi_name, channel, img_name))
     results = cur.fetchall()
     return results
@@ -159,9 +187,9 @@ def get_img_id(img_here):           # img_here = choose_img = tuple
     channel = img_here[1]
     img_name = img_here[2]
     cur.execute("""SELECT img_id FROM images
-                WHERE czi_name=? AND
-                channel=? AND
-                img_name=? """,
+                WHERE czi_name=%s AND
+                channel=%s AND
+                img_name=%s """,
                 (czi_name, channel, img_name))
     results = cur.fetchall()
     return results[0][0]
@@ -175,38 +203,38 @@ def get_img_id(img_here):           # img_here = choose_img = tuple
 def new_tile(tile_name, x0, y0, img_id): 
     cur.execute("""
     CREATE TABLE IF NOT EXISTS tiles (
-        tile_id INTEGER PRIMARY KEY,
-        x0 INTEGER,
-        y0 INTEGER,
-        tile_name TEXT,
-        img_id INTEGER,
-        UNIQUE (tile_name, img_id)
+        tile_id INT AUTO_INCREMENT PRIMARY KEY,
+        x0 INT,
+        y0 INT,
+        tile_name VARCHAR(255),
+        img_id INT,
+        
         FOREIGN KEY (img_id) REFERENCES images(img_id)
     )
     """)
-    conn.commit()                  
-    cur.execute("INSERT INTO tiles (tile_name, x0, y0, img_id) VALUES (?, ?, ?,?)", (str(tile_name), x0, y0, str(img_id)))
+    conn.commit()    # UNIQUE (tile_name, img_id),
+    cur.execute("INSERT INTO tiles (tile_name, x0, y0, img_id) VALUES (%s, %s, %s, %s)", (str(tile_name), x0, y0, img_id))
     conn.commit()
     return cur.lastrowid
 
 def set_x_tile(tile_id, x0):          # maybe add to create new
-    cur.execute("UPDATE tiles SET x0=? WHERE tile_id=?", (x0, tile_id))
+    cur.execute("UPDATE tiles SET x0=%s WHERE tile_id=%s", (x0, tile_id))
     conn.commit()
 
 def set_y_tile(tile_id, y0):          # maybe add to create new
-    cur.execute("UPDATE tiles SET y0=? WHERE tile_id=?", (y0, tile_id))
+    cur.execute("UPDATE tiles SET y0=%s WHERE tile_id=%s", (y0, tile_id))
     conn.commit()
 
 def set_tilename(tile_id, name):
-    cur.execute("UPDATE tiles SET tile_name=? WHERE tile_id=?", (name, tile_id))
+    cur.execute("UPDATE tiles SET tile_name=%s WHERE tile_id=%s", (name, tile_id))
     conn.commit()
 
 def set_tile_img(tile_id, img_id):                     # tile part of image
-    cur.execute("UPDATE tiles SET img_id=? WHERE tile_id=?", (img_id, tile_id))
+    cur.execute("UPDATE tiles SET img_id=%s WHERE tile_id=%s", (img_id, tile_id))
     conn.commit()
 
 def look_tiles_list():
-    cur.execute("SELECT * FROM tiles")
+    cur.execute("SELECT * FROM tiles ORDER BY img_id ASC")
     result = cur.fetchall()
     print('id, x0, y0, name, img')
     for row in result:
@@ -221,7 +249,7 @@ def get_tiles_from_image(img_id):          # works, gives names in list
         SELECT t.tile_name                      
         FROM tiles t
         JOIN images i ON t.img_id = i.img_id
-        WHERE i.img_id = ?;
+        WHERE i.img_id = %s;
     """
     cur.execute(query, (img_id,))
     rows = cur.fetchall()
@@ -236,7 +264,7 @@ def get_coords_from_image_tile(tile_name, img_id):          # gives x0, y0
         SELECT t.x0, t.y0
         FROM tiles t
         JOIN images i ON i.img_id = t.img_id
-        WHERE t.tile_name = ? AND i.img_id = ?;
+        WHERE t.tile_name = %s AND i.img_id = %s;
     """
     cur.execute(query, (tile_name, img_id))
     xy = cur.fetchall()
@@ -258,47 +286,39 @@ def get_coords_from_image(img_id):
 
 # 18.03.2026
 
-# parameters: point_id, img, y, x, type
-
-# id
-# img : set_point_image(point_id, img_id)
-# y,x : 
-# type : mitosis/apopnoe
-# 
-
 def new_point(img_id, coords):          # tupel from get_coords()
     xp = coords[0]
     yp = coords[1]
     cur.execute("""
     CREATE TABLE IF NOT EXISTS points (
-        point_id INTEGER PRIMARY KEY,
-        point_type TEXT,
-        xp INTEGER,
-        yp INTEGER,
-        img_id INTEGER,
+        point_id INT AUTO_INCREMENT PRIMARY KEY,
+        point_type VARCHAR(255),
+        xp INT,
+        yp INT,
+        img_id INT,
         UNIQUE (point_id, img_id)
         FOREIGN KEY (img_id) REFERENCES images(img_id)
     )
     """)
     conn.commit()                  
-    cur.execute("INSERT INTO points (xp, yp, img_id) VALUES (?, ?, ?)", (xp, yp, img_id))
+    cur.execute("INSERT INTO points (xp, yp, img_id) VALUES (%s, %s, %s)", (xp, yp, img_id))
     conn.commit()
     return cur.lastrowid
 
 def set_x_point(point_id, xp):          # maybe add to create new
-    cur.execute("UPDATE points SET xp=? WHERE point_id=?", (xp, point_id))
+    cur.execute("UPDATE points SET xp=%s WHERE point_id=%s", (xp, point_id))
     conn.commit()
 
 def set_y_point(point_id, yp):          # maybe add to create new
-    cur.execute("UPDATE points SET yp=? WHERE point_id=?", (yp, point_id))
+    cur.execute("UPDATE points SET yp=%s WHERE point_id=%s", (yp, point_id))
     conn.commit()
 
 def set_type_point(point_id, point_type):          # maybe add to create new, only mitosis or
-    cur.execute("UPDATE points SET point_type=? WHERE point_id=?", (point_type, point_id))
+    cur.execute("UPDATE points SET point_type=%s WHERE point_id=%s", (point_type, point_id))
     conn.commit()
 
 def set_point_img(point_id, img_id):                     # tile part of image
-    cur.execute("UPDATE points SET img_id=? WHERE point_id=?", (img_id, point_id))
+    cur.execute("UPDATE points SET img_id=%s WHERE point_id=%s", (img_id, point_id))
     conn.commit()
 
 
@@ -307,7 +327,7 @@ def img_points(img_id):
         SELECT p.xp, p.yp
         FROM points p
         JOIN images i ON p.img_id = i.img_id
-        WHERE i.img_id = ?;
+        WHERE i.img_id = %s;
     """
     cur.execute(query, (img_id,))
     rows = list(cur.fetchall())         # list of tupels
