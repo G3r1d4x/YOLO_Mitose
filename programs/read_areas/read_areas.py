@@ -1,76 +1,5 @@
 import numpy as np
-from pathlib import Path
-import os
-import aicspylibczi as asczi
-import sys
 
-path = Path(__file__).resolve().parent.parent
-sys.path.append(str(path))
-programs = path/'programs/'
-data_path = path/'data/'
-
-
-czi_name = 'B3+CHIR_d2x2-FAv-Spy650.czi'
-
-
-
-def coord_areas(czi_name, data_path, coords_by_img):
-    
-    # start like splitting
-    czi_path = data_path/'czi_data'/str(czi_name)
-    czi_namelist = os.listdir(data_path/'czi_data')
-    channel = int(input('Which channel? '))-1
-    czi_here = asczi.CziFile(str(czi_path))
-    time = czi_here.get_dims_shape()[0]['T'][1]
-    czi_part, _ = czi_here.read_image()
-    imgarr_all = czi_part[0, 0, :, channel, 0, :, ]  # correct (69, 1557, 2290)
-    # czi_id = db.get_czis_id(czi_name)
-    
-    img_list = []
-    
-    if czi_name in czi_namelist:
-        
-        for t in range(time):
-            img = imgarr_all[t]*100
-            img_name = ('pic_'+str(int(t+1)).zfill(2))
-            img_here = tuple([czi_name, channel, img_name])
-            img_list.append(img)
-
-    # circle
-    radius = 50     # later input
-    
-    areas_time = []
-    
-    for t in range(len(coords_by_img)):
-
-        img_here = img_list[t]
-        coords_in_img = np.array(coords_by_img[t])     # list of arrays
-        img_areas = []
-        y , x = np.ogrid[-radius:radius+1, -radius:radius+1]    # circle mask to overlay
-        mask = x**2 + y**2 <= radius**2     # circle
-        
-        for cs in range(len(coords_in_img)):
-            while True:
-                cx, cy = coords_in_img[cs][0] , coords_in_img[cs][1]		# center, whole array being a [100,100]
-                area = img_here[cy-radius:cy+radius+1, cx-radius:cx+radius+1]
-                
-                try:
-                    values = area[mask]      # = in circle
-                    img_areas.append(np.mean(values))   # would print last one in except
-                    break
-                    
-                except IndexError:      # to filter ones at edge
-                    break
-
-        areas_time.append(img_areas)
-        
-    return(areas_time)
-
-
-
-#%% single funcs
-
-# needs change over short time
 
 def read_area(coords, radius, img):     # coords = [x, y] ; use img as variable img_list[t]
     y , x = np.ogrid[-radius:radius, -radius:radius]    # circle mask to overlay
@@ -201,6 +130,72 @@ def area_detecting(coords_by_img, img_list, channel):      # to use in czi_to_co
 
 
 
+#%% unused
+
+# from pathlib import Path
+# import os
+# import aicspylibczi as asczi
+# import sys
+
+# path = Path(__file__).resolve().parent.parent
+# sys.path.append(str(path))
+# programs = path/'programs/'
+# data_path = path/'data/'
+
+
+# czi_name = 'B3+CHIR_d2x2-FAv-Spy650.czi'
+
+# def coord_areas(czi_name, data_path, coords_by_img):
+    
+#     # start like splitting
+#     czi_path = data_path/'czi_data'/str(czi_name)
+#     czi_namelist = os.listdir(data_path/'czi_data')
+#     channel = int(input('Which channel? '))-1
+#     czi_here = asczi.CziFile(str(czi_path))
+#     time = czi_here.get_dims_shape()[0]['T'][1]
+#     czi_part, _ = czi_here.read_image()
+#     imgarr_all = czi_part[0, 0, :, channel, 0, :, ]  # correct (69, 1557, 2290)
+#     # czi_id = db.get_czis_id(czi_name)
+    
+#     img_list = []
+    
+#     if czi_name in czi_namelist:
+        
+#         for t in range(time):
+#             img = imgarr_all[t]*100
+#             img_name = ('pic_'+str(int(t+1)).zfill(2))
+#             img_here = tuple([czi_name, channel, img_name])
+#             img_list.append(img)
+
+#     # circle
+#     radius = 50     # later input
+    
+#     areas_time = []
+    
+#     for t in range(len(coords_by_img)):
+
+#         img_here = img_list[t]
+#         coords_in_img = np.array(coords_by_img[t])     # list of arrays
+#         img_areas = []
+#         y , x = np.ogrid[-radius:radius+1, -radius:radius+1]    # circle mask to overlay
+#         mask = x**2 + y**2 <= radius**2     # circle
+        
+#         for cs in range(len(coords_in_img)):
+#             while True:
+#                 cx, cy = coords_in_img[cs][0] , coords_in_img[cs][1]		# center, whole array being a [100,100]
+#                 area = img_here[cy-radius:cy+radius+1, cx-radius:cx+radius+1]
+                
+#                 try:
+#                     values = area[mask]      # = in circle
+#                     img_areas.append(np.mean(values))   # would print last one in except
+#                     break
+                    
+#                 except IndexError:      # to filter ones at edge
+#                     break
+
+#         areas_time.append(img_areas)
+        
+#     return(areas_time)
 
 
 
