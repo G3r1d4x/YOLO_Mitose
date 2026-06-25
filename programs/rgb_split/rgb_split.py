@@ -1,12 +1,7 @@
 import cv2
 import os
-from pathlib import Path
-from PIL import Image
 import numpy as np
 
-# path = Path(__file__).resolve().parent.parent.parent       # path to 'programs/'
-# os.chdir(path)
-# import programs.databases.database as db
 
 def rgb_split(img_list):        # img_list = array of arrays
     rgb_list = []
@@ -43,57 +38,6 @@ def rgb_split(img_list):        # img_list = array of arrays
             
     return(rgb_list)
     
-
-def rgb_split_tiles(tiles_list):        # img_list = array of arrays
-    rgb_list = []
-    for image in tiles_list:
-        new_img = []
-        for line in image:
-            new_line = []
-            for tile in line:
-                
-                img_list = tile
-    
-                im1 = img_list[0]
-                im2 = img_list[1]
-                
-                image1 = cv2.cvtColor(im1, cv2.COLOR_GRAY2RGB)
-                image2 = cv2.cvtColor(im2, cv2.COLOR_GRAY2RGB)
-                
-                # image1 = cv2.imread(im1)
-                # image2 = cv2.imread(im2)
-                
-                
-                (b1, g1, r1) = cv2.split(image1)
-                (b2, g2, r2) = cv2.split(image2)
-                
-                for i in range(2, len(img_list)):       # start 2 damit erstes image3 3. ist
-                    
-                    im3 = img_list[i]
-                    image3 = cv2.cvtColor(im3, cv2.COLOR_GRAY2RGB)
-                    # image3 = cv2.imread(im3)
-                    (b3, g3, r3) = cv2.split(image3)
-                    
-                    imback = cv2.merge([r1,g2,b3])     # überlagertes bild
-                
-                    new_line.append(imback)
-                
-                    cv2.destroyAllWindows()             # aus zwischenspeicher gelöscht
-                
-                    image1 = image2
-                    image2 = image3
-                
-                    (b1, g1, r1) = (b2, g2, r2)         # nach vorne verschieben, nächstes Bild hinten an
-                    (b2, g2, r2) = (b3, g3, r3)         # (b3, g3, r3) wird bei erneuter for überschrieben
-            
-            new_img.append(new_line)        
-        rgb_list.append(new_img)
-    return(rgb_list)
-
-
-
-    	
-
 
 def rgbsplitsave(von, hin):
     namelist=[]
@@ -135,8 +79,65 @@ def rgbsplitsave(von, hin):
         (b1, g1, r1) = (b2, g2, r2)         # nach vorne verschieben, nächstes Bild hinten an
         (b2, g2, r2) = (b3, g3, r3)         # (b3, g3, r3) wird bei erneuter for überschrieben
         
-    # save in img_database at last
+
+
+#%% unused
+
+# from pathlib import Path
+# from PIL import Image
+
+# path = Path(__file__).resolve().parent.parent.parent       # path to 'programs/'
+# os.chdir(path)
+# import programs.databases.database as db
+
+
+# def rgb_split_tiles(tiles_list):        # img_list = array of arrays
+#     rgb_list = []
+#     for image in tiles_list:
+#         new_img = []
+#         for line in image:
+#             new_line = []
+#             for tile in line:
+                
+#                 img_list = tile
     
+#                 im1 = img_list[0]
+#                 im2 = img_list[1]
+                
+#                 image1 = cv2.cvtColor(im1, cv2.COLOR_GRAY2RGB)
+#                 image2 = cv2.cvtColor(im2, cv2.COLOR_GRAY2RGB)
+                
+#                 # image1 = cv2.imread(im1)
+#                 # image2 = cv2.imread(im2)
+                
+                
+#                 (b1, g1, r1) = cv2.split(image1)
+#                 (b2, g2, r2) = cv2.split(image2)
+                
+#                 for i in range(2, len(img_list)):       # start 2 damit erstes image3 3. ist
+                    
+#                     im3 = img_list[i]
+#                     image3 = cv2.cvtColor(im3, cv2.COLOR_GRAY2RGB)
+#                     # image3 = cv2.imread(im3)
+#                     (b3, g3, r3) = cv2.split(image3)
+                    
+#                     imback = cv2.merge([r1,g2,b3])     # überlagertes bild
+                
+#                     new_line.append(imback)
+                
+#                     cv2.destroyAllWindows()             # aus zwischenspeicher gelöscht
+                
+#                     image1 = image2
+#                     image2 = image3
+                
+#                     (b1, g1, r1) = (b2, g2, r2)         # nach vorne verschieben, nächstes Bild hinten an
+#                     (b2, g2, r2) = (b3, g3, r3)         # (b3, g3, r3) wird bei erneuter for überschrieben
+            
+#             new_img.append(new_line)        
+#         rgb_list.append(new_img)
+#     return(rgb_list)
+
+
 
 # data_path = path/'data'
 # take_path = data_path/'pics_data/'
