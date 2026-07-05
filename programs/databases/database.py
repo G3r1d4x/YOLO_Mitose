@@ -1,5 +1,6 @@
 import mysql.connector
 import time
+import csv
 
 x = 0
 while True:
@@ -36,6 +37,13 @@ def reset_tables():
     for table_name in ['points', 'tiles', 'images', 'czis']:
         drop_table(table_name)
 
+def all_db_csv():
+    czi_csv()
+    imgs_csv()
+    tiles_csv()
+    points_csv()
+
+
 
 #%% for czis
 
@@ -63,6 +71,13 @@ def look_czis_list():
         print(row)
     conn.commit()
 
+def czi_csv():
+    cur.execute("SELECT * FROM czis")
+    with open('czis.csv', 'w', newline = '', encoding = 'utf-8') as file:
+        writer = csv.writer(file)
+        writer.writerow([col[0] for col in cur.description])
+        writer.writerows(cur.fetchall())
+
 def choose_czi():
 
     cur.execute("SELECT czi_name FROM czis ORDER BY czi_id ASC")        # benötigt vorher bereits ein new_czi
@@ -82,6 +97,10 @@ def get_czis_id(czi_name):      # czi_name is from choose_czi
     result = cur.fetchall()
     return int(result[0][0])
     
+
+
+
+
 
 #%% for images
 
@@ -129,6 +148,12 @@ def look_imgs_list():
         print(row)
     conn.commit()
 
+def imgs_csv():
+    cur.execute("SELECT * FROM images")
+    with open('images.csv', 'w', newline = '', encoding = 'utf-8') as file:
+        writer = csv.writer(file)
+        writer.writerow([col[0] for col in cur.description])
+        writer.writerows(cur.fetchall())
 
 # to take specific imgs for rgb and so
 # SELECT FROM WHERE UNIQUE
@@ -175,12 +200,10 @@ def take_img(img_here):             # img_here = choose_img = tuple
                 channel=%s AND
                 img_name=%s """,
                 (czi_name, channel, img_name))
+    conn.commit()
     results = cur.fetchall()
     return results
-    conn.commit()
-    # return 
-
-
+    
 
 def get_img_id(img_here):           # img_here = choose_img = tuple
     czi_name = img_here[0]
@@ -191,9 +214,10 @@ def get_img_id(img_here):           # img_here = choose_img = tuple
                 channel=%s AND
                 img_name=%s """,
                 (czi_name, channel, img_name))
+    conn.commit()
     results = cur.fetchall()
     return results[0][0]
-    conn.commit()
+    
 
 
 
@@ -208,7 +232,6 @@ def new_tile(tile_name, x0, y0, img_id):
         y0 INT,
         tile_name VARCHAR(255),
         img_id INT,
-        
         FOREIGN KEY (img_id) REFERENCES images(img_id)
     )
     """)
@@ -235,11 +258,18 @@ def set_tile_img(tile_id, img_id):                     # tile part of image
 
 def look_tiles_list():
     cur.execute("SELECT * FROM tiles ORDER BY img_id ASC")
+    conn.commit()
     result = cur.fetchall()
     print('id, x0, y0, name, img')
     for row in result:
         print(row)
-    conn.commit()
+    
+def tiles_csv():
+    cur.execute("SELECT * FROM tiles")
+    with open('tiles.csv', 'w', newline = '', encoding = 'utf-8') as file:
+        writer = csv.writer(file)
+        writer.writerow([col[0] for col in cur.description])
+        writer.writerows(cur.fetchall())
 
 # functions
 
@@ -252,11 +282,12 @@ def get_tiles_from_image(img_id):          # works, gives names in list
         WHERE i.img_id = %s;
     """
     cur.execute(query, (img_id,))
+    conn.commit()
     rows = cur.fetchall()
     
     # Return just the filenames as a list
     return [row[0] for row in rows]
-    conn.commit()
+    
 
 # coords from tile from spec image
 def get_coords_from_image_tile(tile_name, img_id):          # gives x0, y0
@@ -267,10 +298,10 @@ def get_coords_from_image_tile(tile_name, img_id):          # gives x0, y0
         WHERE t.tile_name = %s AND i.img_id = %s;
     """
     cur.execute(query, (tile_name, img_id))
-    xy = cur.fetchall()
-    
-    return xy#[0]
     conn.commit()
+    xy = cur.fetchall()
+    return xy#[0]
+    
 
 # combined functions
 # all tile coords of img
@@ -280,13 +311,13 @@ def get_coords_from_image(img_id):
     for tile in img_tile_list:
         tile_coords_list.append([tile, get_coords_from_image_tile(tile, img_id)])
     return tile_coords_list
-    conn.commit()
+    
 
 #%% for points
 
 # 18.03.2026
 
-def new_point(img_id, coords):          # tupel from get_coords()
+def new_point(img_id, coords, point_type):          # tupel from get_coords()
     xp = coords[0]
     yp = coords[1]
     cur.execute("""
@@ -296,12 +327,12 @@ def new_point(img_id, coords):          # tupel from get_coords()
         xp INT,
         yp INT,
         img_id INT,
-        UNIQUE (point_id, img_id)
+        UNIQUE (point_id, img_id),
         FOREIGN KEY (img_id) REFERENCES images(img_id)
     )
     """)
     conn.commit()                  
-    cur.execute("INSERT INTO points (xp, yp, img_id) VALUES (%s, %s, %s)", (xp, yp, img_id))
+    cur.execute("INSERT INTO points (xp, yp, img_id, point_type) VALUES (%s, %s, %s, %s)", (xp, yp, img_id, point_type))
     conn.commit()
     return cur.lastrowid
 
@@ -322,7 +353,7 @@ def set_point_img(point_id, img_id):                     # tile part of image
     conn.commit()
 
 
-def img_points(img_id):
+def points_by_img(img_id):
     query = """
         SELECT p.xp, p.yp
         FROM points p
@@ -331,19 +362,64 @@ def img_points(img_id):
     """
     cur.execute(query, (img_id,))
     rows = list(cur.fetchall())         # list of tupels
-    
-    return rows
+    rows.sort()                     # sorts by x
     conn.commit()
+    return rows
+    
     
 def look_img_points(img_id):
-    print(img_points(img_id))
+    print(points_by_img(img_id))
+    
+def point_type_list():
+    cur.execute("SELECT DISTINCT point_type FROM points")
+    types = list(cur.fetchall())
+    types.insert(0, 'all')
+    conn.commit()
+    return types
+    
+
+def points_by_type(label):
+    query = """
+        SELECT i.czi_name, p.img_id, p.xp, p.yp
+        FROM points p
+        JOIN images i ON p.img_id = i.img_id
+        WHERE p.point_type = %s
+        ORDER BY p.img_id ASC;
+    """
+    cur.execute(query, (label,))
+    rows = list(cur.fetchall())         # list of tupels
+    rows = sorted(rows, key = lambda x: x[1])                     # sorts by img_id
+    conn.commit()
+    return rows
+    
+
+def type_of_point(coord, img_id):
+    query = """
+        SELECT p.point_type
+        FROM points p
+        JOIN images i ON p.img_id = i.img_id
+        WHERE p.xp = %s AND p.yp = %s AND p.img_id = %s;
+    """
+    cur.execute(query, (int(coord[0]), int(coord[1]), int(img_id)))
+    result = cur.fetchall()
+    conn.commit()
+    return result if result else None #[0][0] 
+    
 
 def look_points_list():
     cur.execute("SELECT * FROM points")
+    conn.commit()
     result = cur.fetchall()
     for row in result:
         print(row)
-    conn.commit()
+
+
+def points_csv():
+    cur.execute("SELECT * FROM points")
+    with open('points.csv', 'w', newline = '', encoding = 'utf-8') as file:
+        writer = csv.writer(file)
+        writer.writerow([col[0] for col in cur.description])
+        writer.writerows(cur.fetchall())
 
 # get type from coords
 
