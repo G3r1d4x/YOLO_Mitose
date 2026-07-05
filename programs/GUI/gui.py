@@ -12,7 +12,7 @@ programs = path/'programs/'
 data_path = path/'data/'
 
 import programs.databases.database as db
-# import programs.read_czi.czi_read as czi_read
+import programs.read_czi.czi_read as czi_read
 
 #%% test for choosing czi
 
@@ -54,7 +54,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         self.func_list = qwid.QComboBox()       # read or look
         self.sub_func_list = qwid.QComboBox()   # depend on first
-        self.func_data_list = qwid.QComboBox()   # display data the function can be used on
+        # self.func_data_list = qwid.QComboBox()   # display data the function can be used on
+        self.func_data_list = qwid.QPushButton('Browse czis')      # open czi directory
         self.func_img_list = qwid.QComboBox()
         self.func_tile_list = qwid.QComboBox()
         self.func_point_list = qwid.QComboBox()
@@ -66,6 +67,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         # if czi
         self.sub_func_list.currentTextChanged.connect(self.select_czi_function)     # type: PyQt5.QtCore.QMetaObject.Connection
+        
+        self.func_data_list.clicked.connect(self.browse_czi)
         
         # elif look
         self.sub_func_list.currentTextChanged.connect(self.select_look_function)
@@ -219,6 +222,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
         if chosen_data in (1, 2):
             self.select_czi()
+            # self.browse_czi(self)
         elif chosen_data in (3, 4):
             self.select_czi()
             self.select_img()
@@ -244,6 +248,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.func_data_list.currentTextChanged.connect(self.store_czi_name)
         self.func_data_list.currentTextChanged.connect(self.compare_channels)
         return(self.data_name_list)
+    
         
     def select_img(self):
         self.data_name_list = []
@@ -311,6 +316,24 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_channel = None
         self.compare_channels(self.current_czi)
         self.curr_channel = self.choose_channel.text()   # input
+
+
+
+    # select browse
+    def browse_czi(self):
+        czi_path, _ = qwid.QFileDialog.getOpenFileName(self, 'Select czi', str(data_path/'czi_data/'))
+        if czi_path:
+            path = Path(czi_path)
+            self.filename_edit.setText(str(path))
+        return(self.filename_edit)
+
+
+
+
+
+
+
+
 
 
 
