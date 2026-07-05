@@ -1,5 +1,8 @@
 import numpy as np
+import programs.databases.database as db
 
+
+#%% functions
 
 def read_area(coords, radius, img):     # coords = [x, y] ; use img as variable img_list[t]
     y , x = np.ogrid[-radius:radius, -radius:radius]    # circle mask to overlay
@@ -43,11 +46,11 @@ def read_area(coords, radius, img):     # coords = [x, y] ; use img as variable 
             break
         
 
-def timespan_area(coords, img_list, radius, time, timespan):       # fo specific occurence
+def timespan_area(coords, img_list, radius, img_id, timespan):       # fo specific occurence
     area_in_time = []
     timediff = int(timespan/2)
     # while True:
-    for t in range(time-timediff, time+timediff+1):         # +1 to get 2 over t, python is weird
+    for t in range(img_id-timediff, img_id+timediff+1):         # +1 to get 2 over t, python is weird
         if t >= len(img_list):
             break
 
@@ -57,74 +60,68 @@ def timespan_area(coords, img_list, radius, time, timespan):       # fo specific
     return(area_in_time)
 
 
-def timespan_image(coords_by_img, img_list, radius, time, timespan):       # for specific occurence
+def timespan_image(coords_by_img, img_list, radius, img_id, timespan, label):       # for specific occurence
     image_in_time = []
     coords_of_areas = []
-    coords_in_img = np.array(coords_by_img[time])       # longer array of coords
+    coords_in_img = db.points_by_img(img_id)       # longer array of coords
+    
 
-
-    for c in coords_in_img:
-        
-        while True:
-        
-            ci = [int(c[0]), int(c[1])]  
-        
-        # need 'if > len(img_list[0][0]):
-            # if ci[0] > (len(img_list[0][0]) - radius) or ci[1] > (len(img_list[0]) - radius):
-            #     break
-            
-            # else:
-            area_in_t = timespan_area(ci, img_list, radius, time, timespan)
+    if label == 'all':
+        for c in coords_in_img:
+            area_in_t = timespan_area(c, img_list, radius, img_id, timespan)
             image_in_time.append(area_in_t)
-            coords_of_areas.append(ci)
-            break
-        
+            coords_of_areas.append(c)
+
+                    
+    else:       # if label exists
+        for c in coords_in_img:
+            if db.type_of_point(c, img_id+1)[0][0] == str(label):
+                area_in_t = timespan_area(c, img_list, radius, img_id, timespan)
+                image_in_time.append(area_in_t)
+                coords_of_areas.append(c)
+
     coords_linked = []        
     for i in range(len(image_in_time)):
         coords_linked.append([coords_of_areas[i], image_in_time[i]])
         
-    
     return(coords_linked)
 
 
 
-def timespan_czi(coords_by_img, img_list, radius, timespan):
+def timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, label):
 
     all_areas = []    
 
-    for time in range(len(img_list)):
-        
-        times_area = timespan_image(coords_by_img, img_list, radius, time, timespan)
+    for time in range(len(coords_by_img)):
+        times_area = timespan_image(coords_by_img, img_list, radius, time, timespan, label)
         all_areas.append(times_area)
 
     return(all_areas)
 
 
-
-def area_detecting(coords_by_img, img_list, channel):      # to use in czi_to_coords
+def area_detecting(coords_by_img, img_list, img_id_list):      # to use in czi_to_coords
         
-    # take out channel, radius, timespan
-    # channel = int(input('Which channel? '))-1
     radius = int(input('Radius : '))
     timespan = int(input('Timespan : '))
+    label = str(input('Classes : ')).strip("'\"")
     
     chosen_func = str(input('1 czi - 2 image - 3 single area : '))
     
     if chosen_func == '1':
-	    area = timespan_czi(coords_by_img, img_list, radius, timespan)
+	    area = timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, label)
         
     elif chosen_func == '2':
-        time = int(input('Image Nr : '))
-        area = timespan_image(coords_by_img, img_list, radius, time, timespan)
+        img_id = int(input('Image Nr : '))
+        area = timespan_image(coords_by_img, img_list, radius, img_id, timespan, label)
         
     elif chosen_func == '3':
-        time = int(input('Image Nr : '))
+        img_id = int(input('Image Nr : '))
         # list coords to choose
-        for t in range(len(coords_by_img[time])):
-            print(t+1, list(coords_by_img[time][t]))
+        for t in range(len(coords_by_img[img_id])):
+            print(t+1, list(coords_by_img[img_id][t]))
         c = int(input('Which coordinate pair : '))
-        coords = coords_by_img[time][c-1]
-        area = timespan_area(coords, img_list, radius, time, timespan)
+        coords = coords_by_img[img_id][c-1]
+        area = timespan_area(coords, img_list, radius, img_id, timespan)
         
     return(area)
 
