@@ -1,28 +1,37 @@
 import numpy as np
 import math
-
+import programs.databases.database as db
 
 #%% funcs
 
-def give_coords(results, need_conf, class_labels):           # point coords in 640x640 tiles
+def give_coords(results, need_conf, class_labels, img_id, coords_start):           # point coords in 640x640 tiles
+    x0 = coords_start[0]   
+    y0 = coords_start[1]
     coords_all = []
     for r in results:
         boxes = r.boxes
         for box in boxes:
             conf = math.ceil((box.conf[0] * 100)) / 100
-            cls = int(box.cls[0])
+            cls = int(box.cls[0])   
             label = class_labels[cls]    
-            if label in class_labels:
-        	    if conf > need_conf :
-                        coords_box = []
-                        x1, y1, x2, y2 = box.xyxy[0]                            # boxen bereits aus YOLO
-                        x1, y1, x2, y2 = int(x1), int(y1), int(x2), int(y2)     
-                        w, h = x2 - x1, y2 - y1
-                        mw = x2 - w/2
-                        coords_box.append(int(mw))
-                        mh = y2 - h/2
-                        coords_box.append(int(mh))
-                        coords_all.append(np.array(coords_box))     # array for later + tile_start
+       	    if conf > need_conf :
+                coords_box = []
+                x1, y1, x2, y2 = box.xyxy[0]                            # boxen bereits aus YOLO
+                x1, y1, x2, y2 = int(x1), int(y1), int(x2), int(y2)     
+                w, h = x2 - x1, y2 - y1
+                mw = x2 - w/2 + x0
+                coords_box.append(int(mw))
+                mh = y2 - h/2 + y0
+                coords_box.append(int(mh))
+                coords_all.append(np.array(coords_box))     # array for later + tile_start
+
+                # needs the tilestart
+                db.new_point(img_id, coords_box, str(label))
+                # tile_coords = give_coords(in_tile, need_conf, class_labels, img_id)
+                # if len(tile_coords) > 0:
+                #     tile_coords += coords_start
+                        
+                        
     return coords_all
           
 
@@ -30,7 +39,8 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
                                         # tile_basics = [name, coords]
     results_all = []
     for i in range(len(splitted_img_list)):  # list of all images
-        curr_img = splitted_img_list[i]      # is array
+        curr_img = splitted_img_list[i][0]      # is array
+        img_id = splitted_img_list[i][1]
         results_img = []
         t = 0
         for l in range(len(curr_img)):
@@ -42,17 +52,38 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
                 coords_start = np.array(tile_basics[t][1])      # arrays to eays + with coords
                 
                 in_tile = model(curr_tile)
-                
-                if len(in_tile) > 0:
-                    tile_coords = give_coords(in_tile, need_conf, class_labels)
-                    if len(tile_coords) > 0:
-                        tile_coords += coords_start
-                        results_img.append([curr_name, tile_coords])    # + coords_start
+
+                tile_coords = give_coords(in_tile, need_conf, class_labels, img_id, coords_start)
+
+                results_img.append([curr_name, tile_coords])    # + coords_start
                 t += 1
         results_all.append(results_img)
         
     return results_all          # type = list
 
+#%% test
+
+# def give_coords(results, need_conf, class_labels, img_id):           # point coords in 640x640 tiles
+#     coords_all = []
+#     for r in results:
+#         boxes = r.boxes
+#         for box in boxes:
+#             conf = math.ceil((box.conf[0] * 100)) / 100
+#             cls = int(box.cls[0])   
+#             label = class_labels[cls]    
+#             if label in class_labels:
+#         	    if conf > need_conf :
+#                         coords_box = []
+#                         x1, y1, x2, y2 = box.xyxy[0]                            # boxen bereits aus YOLO
+#                         x1, y1, x2, y2 = int(x1), int(y1), int(x2), int(y2)     
+#                         w, h = x2 - x1, y2 - y1
+#                         mw = x2 - w/2
+#                         coords_box.append(int(mw))
+#                         mh = y2 - h/2
+#                         coords_box.append(int(mh))
+#                         coords_all.append(np.array(coords_box))     # array for later + tile_start
+#                         db.new_point(img_id, coords_box, label)
+#     return coords_all
 
 
 
@@ -69,10 +100,6 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
 # import programs.databases.database as db
 
 
-# full_coords in db.new_point()
-# needs list loop
-    # loop in main
-
  
 # path = Path(__file__).resolve().parent.parent.parent        # 
 # data_path = path/'data/'
@@ -87,8 +114,8 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
 # img = cv2.imread(take_path)
 # results = model(img)
 
-
-
+# need_conf = 0.333
+# class_labels = ['apoptosis', 'mitosis']
 
 #%% test full list
 
@@ -108,10 +135,6 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
 #     print('\n')    
     
     
-
-
-
-
 # tile_list = sorted(os.listdir(take_path))
 # full_list = []
 # for t in tile_list:
@@ -129,10 +152,6 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
 # class_labels = ['apoptosis', 'mitosis']
 
 
-
-
-
-
 # def tile_coords():
     
 #     full_coords = []        # list for all coords in img
@@ -146,9 +165,6 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
 #             coords_here = np.array(coords_here)
 #             full_coords.append(list(c + coords_here))
     
-    
- 
-
 
 # def img_coords(take_path):
     
@@ -176,14 +192,6 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
     
 #     return(full_coords)
    
-
-
-
-
-
-
-
-
 
 
 #%% put img together
