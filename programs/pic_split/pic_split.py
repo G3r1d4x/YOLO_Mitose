@@ -9,7 +9,7 @@ from PIL import Image
 # take 640, move 500
 # wichti im Image : Dimensionen [y][x]
 
-def load_img(img_name, channel, czi_name):
+def load_img(img_name):
     # import programs.databases.database as db
     
     img = Image.open(img_name)
@@ -17,7 +17,7 @@ def load_img(img_name, channel, czi_name):
 
     return img
 
-def create_tile(image, y_o, x_o, y_name, x_name, img_id):     # Eingabe: Bilddatei(czi.read_image), Startpixel, Endpixel, name für tile , y_name, x_name
+def create_tile(image, y_o, x_o, y_name, x_name, img_id, channel):     # Eingabe: Bilddatei(czi.read_image), Startpixel, Endpixel, name für tile , y_name, x_name
     tile=[]
     x_top = x_o + 640
     y_top = y_o + 640
@@ -33,13 +33,28 @@ def create_tile(image, y_o, x_o, y_name, x_name, img_id):     # Eingabe: Bilddat
     import programs.databases.database as db
     tilename = str('tile_' + str(y_name) + '_' + str(x_name) + '.png')
     
-    db.new_tile(tilename, x_o, y_o, img_id)       # needs img_id
+    db.new_tile(tilename, x_o, y_o, channel, img_id)       # needs img_id
 
     return(np.array(tile))
                     # data type (1,1,640)?
 
+def create_tile_exist(image, y_o, x_o, y_name, x_name, img_id, channel):
+    tile=[]
+    x_top = x_o + 640
+    y_top = y_o + 640
 
-def create_line(image, y_o, y_name, img_id):     #create_tile auf steps in line
+    for y in range(y_o , y_top):
+        tilerow=[]
+        for x in range(x_o, x_top):
+            # print(x, y)
+            tilerow.append(image[y][x])     # (640,y)-array
+            
+        tile.append(tilerow)                # 640 x (640,1)-array = 640 x 640
+
+    return(np.array(tile))
+    
+
+def create_line(image, y_o, y_name, img_id, channel):     #create_tile auf steps in line
                                                         # ist array mit tiles als subarrays
     line = []
     tile_coords = []
@@ -56,7 +71,7 @@ def create_line(image, y_o, y_name, img_id):     #create_tile auf steps in line
             # print('letzter start : ', x_o)
         # print('x_o = ', x_o)
 
-        tile = create_tile(image, y_o, x_o, y_name, x_name, img_id)   # y als line-koordinate unverändert
+        tile = create_tile(image, y_o, x_o, y_name, x_name, img_id, channel)   # y als line-koordinate unverändert
         line.append(tile)
         tile_coords.append([x_o, y_o])
         
@@ -75,8 +90,41 @@ def create_line(image, y_o, y_name, img_id):     #create_tile auf steps in line
         # ende
         # x_max soll später die gesamte breite sein
         
+def create_line_exist(image, y_o, y_name, img_id, channel):     #create_tile auf steps in line
+                                                        # ist array mit tiles als subarrays
+    line = []
+    tile_coords = []
+    
+    x_o = 0         # für steps-loop
+    x_name = 0      # für anzeige end line[y][x]
+    x_max = image.shape[1]
+    
+    while True:
+        
+        if x_max - x_o < 640:
+            # print('letzte diff : ', x_max-x_o)
+            x_o = x_max - 640
+            # print('letzter start : ', x_o)
+        # print('x_o = ', x_o)
 
-def create_image(image, img_id):    # Eingabe: Bilddatei(czi.read_image), rest in unterfunktionen
+        tile = create_tile_exist(image, y_o, x_o, y_name, x_name, img_id, channel)   # y als line-koordinate unverändert
+        line.append(tile)
+        tile_coords.append([x_o, y_o])
+        
+        print('end tile [', y_name , '][', x_name, ']')     # optional
+        
+        if x_max - x_o == 640:
+            # print('x-Werte ', x_o, ' über : ', x_max)
+            return(np.array(line), tile_coords)
+            
+            break                   #nach ende der line und zufügen zum gesamt
+        
+        x_o += 590              # 50px überlappung
+        # 1 step weiter
+        x_name += 1
+        
+
+def create_image(image, img_id, channel):    # Eingabe: Bilddatei(czi.read_image), rest in unterfunktionen
  
     full_im = []            # array of line-arrays of tile-array
     tile_coords_all = []
@@ -90,7 +138,41 @@ def create_image(image, img_id):    # Eingabe: Bilddatei(czi.read_image), rest i
         if y_max - y_o < 640:       # wie in line
             y_o = y_max - 640
     
-        single_line, tile_coords = create_line(image, y_o, y_name, img_id)         
+        single_line, tile_coords = create_line(image, y_o, y_name, img_id, channel)         
+        full_im.append(single_line)
+        
+        print('end line [', y_name, ']')
+        print('~~~~~~~~~~~~~~~~~~~~')
+        
+        for coord in tile_coords:
+            tile_coords_all.append(coord)
+        
+        if y_max - y_o == 640:
+            # print('x-Werte ', x_o, ' über : ', x_max)
+            print('end image ', img_id)
+            print('~~~~~~~~~~~~~~~~~~~~')
+            return(full_im, tile_coords_all)
+            
+            break                   #nach ende der line und zufügen zum gesamt
+        
+        y_o += 590
+        y_name += 1
+
+def create_image_exist(image, img_id, channel):    # Eingabe: Bilddatei(czi.read_image), rest in unterfunktionen
+ 
+    full_im = []            # array of line-arrays of tile-array
+    tile_coords_all = []
+    
+    y_o = 0                 # für line-loop-start
+    y_name = 0              # für anzeige end line[y][x]
+    y_max = image.shape[0]
+ 
+    while True:         # y-line Loop
+
+        if y_max - y_o < 640:       # wie in line
+            y_o = y_max - 640
+    
+        single_line, tile_coords = create_line_exist(image, y_o, y_name, img_id, channel)         
         full_im.append(single_line)
         
         print('end line [', y_name, ']')
@@ -111,11 +193,10 @@ def create_image(image, img_id):    # Eingabe: Bilddatei(czi.read_image), rest i
         y_name += 1
 
 
-
-def save_img(img, name, take_path, save_path, img_id):
+def save_img(img, name, take_path, save_path, img_id, channel):
     
     print('splitting : ', name)
-    full_im = create_image(img, img_id)
+    full_im = create_image(img, img_id, channel)
     
     # print(name, ' splitted')
     
@@ -137,8 +218,45 @@ def split_directory(take_path, save_path, channel, czi_name):
     import programs.databases.database as db # needed in main
     listed_pics = sorted(os.listdir(take_path))
     for pic in listed_pics:                       # name pic.png
-        single_pic_name = str(pic[:-4])                          # name - .png
+        single_pic_name = str(pic)                         #  name - .png
+        img_name = str(take_path) + '/' + single_pic_name # + '.png'
+        
+        img = load_img(img_name)
+        
+        database_name = single_pic_name[4:-4]
+        
+        print([czi_name, channel, database_name])
+        img_here = tuple([czi_name, channel, database_name])
+        img_id = db.get_img_id(img_here)
+        
+        # print('image tiles created')
+        save_img(img, single_pic_name, take_path, save_path, img_id, channel)
+
+        # print('image saved')
+
+def split_directory_by_czi(take_path, save_path, channel, czi_name):
+    import programs.databases.database as db
+    listed_pics = sorted(db.img_names_by_czi(czi_name))
+    for pic in listed_pics:                       # name pic.png
+        single_pic_name = str(pic[0])                         #  name - .png
         img_name = str(take_path) + '/' + single_pic_name + '.png'
+        
+        img = load_img(img_name)
+        
+        print([czi_name, channel, single_pic_name])
+        img_here = tuple([czi_name, channel, single_pic_name])
+        img_id = db.get_img_id(img_here)
+        
+        # print('image tiles created')
+        save_img(img, single_pic_name, take_path, save_path, img_id, channel)
+
+
+def split_directory_imgs(take_path, save_path, channel, czi_name, img_id):
+    import programs.databases.database as db
+    listed_pics = sorted(db.img_names_by_czi(czi_name))
+    for pic in listed_pics:                       # name pic.png
+        single_pic_name = str(pic)                          # name - .png
+        img_name = str(take_path) + '/' + single_pic_name # + '.png'
         
         
         # img_name_check = Path(img_name)
@@ -146,25 +264,17 @@ def split_directory(take_path, save_path, channel, czi_name):
         #     print(single_pic, '-directory exists')
         # else:
             
-        img = load_img(img_name, channel, czi_name)
-        
-        database_name = single_pic_name[4:]
-        
-        img_here = tuple([czi_name, channel, database_name])
-        img_id = db.get_img_id(img_here)
+        img = load_img(img_name)
         
         # print('image tiles created')
-        save_img(img, single_pic_name, take_path, save_path, img_id)
-
-        # print('image saved')
-
+        save_img(img, single_pic_name, take_path, save_path, img_id, channel)
 # other/similar to use in czi_read with im given
 
 def tiles_from_czi(img, czi_name, channel, img_id): # , img_id
     # all_splitted = []
     tile_names = []
 
-    full_im, tile_coords_all = create_image(img, img_id)    # 2 for no db
+    full_im, tile_coords_all = create_image(img, img_id, channel)    # 2 for no db
     # full_im = full_im[0]      # why?
     
     # all_splitted.append(full_im)
