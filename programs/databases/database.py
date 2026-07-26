@@ -70,6 +70,12 @@ def look_czis_list():
     for row in result:
         print(row)
     conn.commit()
+    
+def return_czis_list():
+    cur.execute("SELECT * FROM czis ORDER BY czi_id ASC")
+    result = cur.fetchall()
+    return(result)
+    conn.commit()
 
 def czi_csv():
     cur.execute("SELECT * FROM czis")
@@ -105,7 +111,7 @@ def get_czis_id(czi_name):      # czi_name is from choose_czi
 #%% for images
 
 
-def new_img(img_name, channel, czi_name):
+def new_img(img_name, channel, czi_name, czi_id):
     czi_name = str(czi_name)
     img_name = str(img_name)
     cur.execute("""
@@ -115,13 +121,16 @@ def new_img(img_name, channel, czi_name):
         czi_id INT,
         czi_name VARCHAR(255),
         channel INT,
-        
+        CONSTRAINT img_once UNIQUE (czi_id, channel, img_name),
         FOREIGN KEY (czi_id) REFERENCES czis(czi_id)
     )
     """)
     conn.commit()   # UNIQUE (img_name, channel, czi_name),
-    cur.execute("INSERT INTO images (img_name, channel, czi_name) VALUES (%s, %s, %s)", (str(img_name), int(channel), str(czi_name)))
-    conn.commit()
+    try:
+        cur.execute("INSERT INTO images (img_name, channel, czi_name, czi_id) VALUES (%s, %s, %s, %s)", (str(img_name), int(channel), str(czi_name), str(czi_id)))
+        conn.commit()
+    except mysql.connector.errors.DatabaseError:
+        return
     return cur.lastrowid
 
 def set_img_name(img_id, name):
@@ -146,6 +155,12 @@ def look_imgs_list():
     print('id, name, czi_id, czi_name, channel')
     for row in result:
         print(row)
+    conn.commit()
+    
+def return_imgs_list():
+    cur.execute("SELECT * FROM images ORDER BY img_id ASC")
+    result = cur.fetchall()
+    return(result)
     conn.commit()
 
 def imgs_csv():
@@ -215,28 +230,58 @@ def get_img_id(img_here):           # img_here = choose_img = tuple
                 img_name=%s """,
                 (czi_name, channel, img_name))
     conn.commit()
+    results = cur.fetchone()
+    return results[0]
+
+def get_img_channel(img_id):           # img_here = choose_img = tuple
+    cur.execute("""SELECT channel FROM images
+                WHERE img_id=%s """)
+    conn.commit()
     results = cur.fetchall()
-    return results[0][0]
+    return results
     
+def img_ids_by_czi(czi_name):
+    query = """
+        SELECT img_id
+        FROM images i
+        WHERE czi_name = %s AND channel = 1;
+    """
+    cur.execute(query, (czi_name,))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    conn.commit()
+    return rows
 
-
+def img_names_by_czi(czi_name):
+    query = """
+        SELECT img_name
+        FROM images i
+        WHERE czi_name = %s AND channel = 1;
+    """
+    cur.execute(query, (czi_name,))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    conn.commit()
+    return rows
 
 #%% for tiles
 
 
-def new_tile(tile_name, x0, y0, img_id): 
+def new_tile(tile_name, x0, y0, channel, img_id): 
     cur.execute("""
     CREATE TABLE IF NOT EXISTS tiles (
         tile_id INT AUTO_INCREMENT PRIMARY KEY,
+        tile_name VARCHAR(255),
         x0 INT,
         y0 INT,
-        tile_name VARCHAR(255),
+        channel INT,
         img_id INT,
+        CONSTRAINT tile_once UNIQUE (img_id, tile_name, channel),
         FOREIGN KEY (img_id) REFERENCES images(img_id)
     )
     """)
-    conn.commit()    # UNIQUE (tile_name, img_id),
-    cur.execute("INSERT INTO tiles (tile_name, x0, y0, img_id) VALUES (%s, %s, %s, %s)", (str(tile_name), x0, y0, img_id))
+    conn.commit()
+    cur.execute("INSERT INTO tiles (tile_name, x0, y0, channel, img_id) VALUES (%s, %s, %s, %s, %s)", (str(tile_name), x0, y0, channel, img_id))
     conn.commit()
     return cur.lastrowid
 
@@ -263,7 +308,13 @@ def look_tiles_list():
     print('id, x0, y0, name, img')
     for row in result:
         print(row)
-    
+
+def return_tiles_list():
+    cur.execute("SELECT * FROM tiles ORDER BY img_id ASC")
+    result = cur.fetchall()
+    return(result)
+    conn.commit()
+   
 def tiles_csv():
     cur.execute("SELECT * FROM tiles")
     with open('tiles.csv', 'w', newline = '', encoding = 'utf-8') as file:
@@ -272,6 +323,31 @@ def tiles_csv():
         writer.writerows(cur.fetchall())
 
 # functions
+
+def get_tile_id(tile_name, img_id, channel):
+    query = """
+        SELECT t.tile_id                      
+        FROM tiles t
+        JOIN images i ON i.img_id = t.img_id
+        WHERE t.tile_name = %s AND t.img_id = %s AND i.channel = %s;
+    """
+    cur.execute(query, (tile_name, img_id, channel))
+    conn.commit()
+    tile_id = cur.fetchall()
+    return tile_id
+    
+# coords from tile from spec image
+def get_coords_from_image_tile(tile_name, img_id):          # gives x0, y0
+    query = """
+        SELECT t.x0, t.y0
+        FROM tiles t
+        JOIN images i ON i.img_id = t.img_id
+        WHERE t.tile_name = %s AND i.img_id = %s;
+    """
+    cur.execute(query, (tile_name, img_id))
+    conn.commit()
+    xy = cur.fetchall()
+    return xy#[0]
 
 # gives all tiles of image in list
 def get_tiles_from_image(img_id):          # works, gives names in list
@@ -287,21 +363,18 @@ def get_tiles_from_image(img_id):          # works, gives names in list
     
     # Return just the filenames as a list
     return [row[0] for row in rows]
-    
 
-# coords from tile from spec image
-def get_coords_from_image_tile(tile_name, img_id):          # gives x0, y0
+def get_tile_id_from_img_part(img_id, x0, y0):
     query = """
-        SELECT t.x0, t.y0
+        SELECT t.tile_id                     
         FROM tiles t
-        JOIN images i ON i.img_id = t.img_id
-        WHERE t.tile_name = %s AND i.img_id = %s;
+        JOIN images i ON t.img_id = i.img_id
+        WHERE i.img_id = %s AND t.x0 = %i AND t.x0 = %i;
     """
-    cur.execute(query, (tile_name, img_id))
+    cur.execute(query, (img_id,))
     conn.commit()
-    xy = cur.fetchall()
-    return xy#[0]
-    
+    tile_id_here = cur.fetchall()
+    return tile_id_here
 
 # combined functions
 # all tile coords of img
@@ -311,7 +384,19 @@ def get_coords_from_image(img_id):
     for tile in img_tile_list:
         tile_coords_list.append([tile, get_coords_from_image_tile(tile, img_id)])
     return tile_coords_list
-    
+
+
+def get_tile_coords(img_id):
+    query = """
+        SELECT x0, y0
+        FROM tiles t
+        WHERE img_id = %s;
+    """
+    cur.execute(query, (img_id,))
+    conn.commit()
+    xy = cur.fetchall()
+    return xy
+
 
 #%% for points
 
@@ -327,11 +412,10 @@ def new_point(img_id, coords, point_type):          # tupel from get_coords()
         xp INT,
         yp INT,
         img_id INT,
-        UNIQUE (point_id, img_id),
         FOREIGN KEY (img_id) REFERENCES images(img_id)
     )
     """)
-    conn.commit()                  
+    conn.commit()                  # UNIQUE (xp, yp, img_id),
     cur.execute("INSERT INTO points (xp, yp, img_id, point_type) VALUES (%s, %s, %s, %s)", (xp, yp, img_id, point_type))
     conn.commit()
     return cur.lastrowid
@@ -353,7 +437,9 @@ def set_point_img(point_id, img_id):                     # tile part of image
     conn.commit()
 
 
-def points_by_img(img_id):
+# def points_by_tile(tile_id):
+
+def coords_from_image(img_id):
     query = """
         SELECT p.xp, p.yp
         FROM points p
@@ -368,8 +454,14 @@ def points_by_img(img_id):
     
     
 def look_img_points(img_id):
-    print(points_by_img(img_id))
+    print(coords_from_image(img_id))
+
+
+# def time_of_point(coords, img_id):
     
+
+
+
 def point_type_list():
     cur.execute("SELECT DISTINCT point_type FROM points")
     types = list(cur.fetchall())
@@ -403,15 +495,22 @@ def type_of_point(coord, img_id):
     cur.execute(query, (int(coord[0]), int(coord[1]), int(img_id)))
     result = cur.fetchall()
     conn.commit()
-    return result if result else None #[0][0] 
+    return result
     
 
 def look_points_list():
     cur.execute("SELECT * FROM points")
     conn.commit()
     result = cur.fetchall()
+    print('id, type, x, y, img_id')
     for row in result:
         print(row)
+        
+def return_points_list():
+    cur.execute("SELECT * FROM points")
+    result = cur.fetchall()
+    return(result)
+    conn.commit()
 
 
 def points_csv():
