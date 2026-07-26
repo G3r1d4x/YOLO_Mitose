@@ -1,0 +1,1752 @@
+short main descrip
+
+2 folders, 1 data, 1 git
+
+head-folder, containing the data folder and the program folder. the data folder is just storage, while the program folder is a git with branches for the steps. each of the steps always just add and commit the final product of step. in the programs on the git main i can just say used_data = ~/head/data/... and therefore no data is needed in the program-git-folder, is this right?
+
+
+
+final thing
+
+head
+	/data
+		/czi
+		/png
+		/rgb-split
+		/pic-split
+		/yolo
+		/coordinates
+	
+
+	/program
+		main.py		# git
+				
+		*branches	# all other programs stay the same, only 1 changed
+		step_czi
+		step_rgb
+		step_split
+	
+
+short workflow:
+in main
+git checkout -b step1			# branch for only step1 improvements
+work step1				# only def functions, load in main.py
+add, commit, checkout main, merge
+
+git checkout -b stepw
+work step2
+add, commit, checkout main, merge
+
+test step1 + step2 in main
+
+
+09.03.
+
+import programs in main
+
+directory no numbers
+import databases.database ok
+	same for others not. why?
+	
+path = Path(__file__).resolve().parent.parent
+programs = path/'programs'
+data_path = path/'data'
+
+import programs.databases.database as db
+
+
+10.03
+
+change every path to make only input data_path
+
+git_token:
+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
+
+
+12.03.
+
+to read metadata
+pip install czitools
+
+
+17.03
+
+imasave in czi_read works
+
+in main:
+Not a directory: '/mnt/myssd/home/Uni-Zeug/arbeit/MA_Mrowka/MA_Program/data/czi_data/B2+CTRL_d2x2-FAv-Spy650.czi/pic_03.png'
+
+imsave goes to czi_data
+
+solution: .parent.parent.parent ... fixen
+
+
+show czi_list:
+conn = sqlite3.connect('czi_imgs_tiles.db')
+    cur = db.conn.cursor()
+    
+    cur.execute("SELECT czi_name FROM czis")
+    result = cur.fetchall()
+    
+
+type(result) = list
+type(result[0]) = tuple
+type(result[0][0]) = str
+
+
+def choose_czi():
+    conn = sqlite3.connect('czi_imgs_tiles.db')
+    cur = db.conn.cursor()
+    
+    cur.execute("SELECT czi_name FROM czis")
+    result = cur.fetchall()
+    
+    for (i, row) in enumerate(result, start=1):
+        print(i, row[0])
+    
+    n = int(input('Which czi-file? '))
+    
+    return(result[n-1][0])
+    
+def display_channels_main(data_path):
+    
+    path_czi = data_path/'czi_data/' # Ordnerpfad zu den czi
+    czi_name = choose_czi()
+    czi_read.display_channels(czi_name, path_czi)
+    
+
+def czi_read_main(path):
+    
+    czi_name = choose_czi()
+    czi_read.imsave(czi_name , path, czi_namelist)     # erste czi auslesen
+
+
+
+
+
+19.03.
+
+curr state main read czi + split_rgb
+cant import modules via path
+
+needs options for 'new_'
+
+def czi_in_db():
+    db.look_czis()
+    print('Is your czi in the list?')
+    check = int(input('If no, press 1 : '))
+    if check == 1:
+
+        czi_name = input('Your czis name : ')
+        db.new_czi(czi_name)
+
+to enable db functions:
+activated at start database.py
+conn = sqlite3.connect('czi_imgs_tiles.db')
+cur = conn.cursor()
+
+
+czi_read_main
+needs namelist
+
+20.03.
+
+czi_read.imsave change?
+namelist goes back to read_czi (first fct)
+if czi_name in czi_namelist:
+
+use os.listdir(path/'data/czi_data')
+works
+
+in czi_read.read_czi
+czi_path = path/'data/czi_data'
+Error: 'path' is not defined
+
+
+30.03.
+
+def czi_in_db():
+    db.look_czis_list()
+
+works
+
+cur.execute("SELECT czi_name FROM czis") doesnt
+
+looks at own czi
+.db exists in poth folders, needs to take only one
+
+works with
+conn = sqlite3.connect('databases/czi_imgs_tiles.db')
+cur = conn.cursor()
+
+rgb-part
+
+path needs:
+data_path/ ('pics_data' + czi_name + channel
+
+def rgb_split_main(data_path):
+    czi_name = display_channels_main()
+    channel = str(input('Which channel? '))
+    take_path = data_path/('pics_data/' + czi_name + '/channel_' + channel)              # takes everything, needs specific img/czi
+    save_path = data_path/('rgb_data/' + czi_name + '/channel_' + channel)      # add mkdir
+    rgb_split.imsplitsave(take_path, save_path)
+
+needs mkdir
+
+def rgb_split_main(data_path):
+    czi_name = display_channels_main()
+    channel = str(input('Which channel? '))
+    take_path = data_path/('pics_data/' + czi_name + '/channel_' + channel)              # takes everything, needs specific img/czi
+    save_path = data_path/('rgb_data/' + czi_name + '/channel_' + channel)      # add mkdir
+    try:
+        os.mkdir(data_path/('rgb_data/' + czi_name))
+        os.mkdir(save_path)
+    except FileExistsError:
+        print(save_path + ' exists')
+    rgb_split.imsplitsave(take_path, save_path)
+    
+    
+channel 1 takes only 1 image
+
+working:
+
+def rgb_split_main(data_path):
+    czi_name = display_channels_main()
+    channel = str(input('Which channel? '))
+    take_path = data_path/('pics_data/' + czi_name + '/channel_' + channel)              # takes everything, needs specific img/czi
+    save_path = data_path/('rgb_data/' + czi_name + '/channel_' + channel)      # add mkdir
+    try:        
+        try:
+            os.mkdir(save_path)
+        except:
+            os.mkdir(data_path/('rgb_data/' + czi_name))
+            os.mkdir(save_path)
+    except:
+        print(str(save_path) + ' exists')
+    rgb_split.imsplitsave(take_path, save_path)
+
+
+
+pic_split
+
+use pic_split.split_directory
+same structure as rgb, one more mkdir
+
+pic_split.load_img()
+db.new_img()
+
+need:
+img_name
+channel
+czi_name
+
+given:
+in pic_split_main:
+czi_name
+channel
+in load_img:
+img_name
+
+works, change names given to split_directory
+
+
+def split_directory(take_path, save_path, channel, czi_name):
+    import programs.databases.database as db
+    for pic in os.listdir(take_path):                       # name pic.png
+        single_pic = str(pic[:-4])                          # name - .png
+        img_name = str(take_path) + '/' + single_pic + '.png'
+        
+        # img_name_check = Path(img_name)
+        # if img_name_check.is_file():
+        #     print(single_pic, '-directory exists')
+        # else:
+            
+        img = load_img(img_name, channel, czi_name)
+        full_im = create_image(img)
+        save_img(full_im, save_path, single_pic)
+
+
+File /mnt/myssd/home/Uni-Zeug/arbeit/MA_Mrowka/MA_Program/programs/pic_split/pic_split.py:122 in save_img
+    img_name = str(take_path) + '/' + name + '.png'
+
+UFuncTypeError: ufunc 'add' did not contain a loop with signature matching types (dtype('<U107'), dtype('uint8')) -> None
+
+
+def save_img(name, take_path, save_path):
+    
+ergo change
+save_img(full_im, take_path, save_path)
+
+
+File /mnt/myssd/home/Uni-Zeug/arbeit/MA_Mrowka/MA_Program/programs/databases/database.py:48 in new_img
+    cur.execute("INSERT INTO images (img_name, channel, czi_name) VALUES (?, ?, ?)", (img_name, channel, czi_name))
+
+IntegrityError: UNIQUE constraint failed: images.img_name, images.channel
+
+
+10.04.
+
+test differences in saving if break
+
+def rgb_split_main(data_path):
+    czi_name = display_channels_main()
+    channel = str(input('Which channel? '))
+    take_path = data_path/('pics_data/' + czi_name + '/channel_' + channel)              # takes everything, needs specific img/czi
+    save_path = data_path/('rgb_data/' + czi_name + '/channel_' + channel)      # add mkdir
+    try:        
+        try:
+            os.mkdir(save_path)         # full path
+        except:
+            os.mkdir(data_path/('rgb_data/' + czi_name))        # step before full image path, needs czi
+            os.mkdir(save_path)
+    except:
+        print(str(save_path) + ' exists')
+
+    rgb_split.imsplitsave(take_path, save_path)
+    
+    
+    
+def pic_split_main(data_path):
+    while True:
+        czi_name = display_channels_main()
+        channel = str(input('Which channel? '))
+        take_path = data_path/('rgb_data/' + czi_name + '/channel_' + channel)              # takes everything, needs specific img/czi
+        save_path = data_path/('split_data/' + czi_name + '/channel_' + channel)      # add mkdir
+        try:        
+            try:
+                os.mkdir(save_path)
+            except:
+                os.mkdir(data_path/('split_data/' + czi_name))
+                os.mkdir(save_path)
+        except:
+            print(str(save_path) + ' exists')
+            break
+        pic_split.split_directory(take_path, save_path, channel, czi_name)
+
+
+
+if 'exists' 
+without breaks
+
+overwrites
+
+
+input('need overwrite?')
+if no:
+	break
+
+working structure:
+
+def rgb_split_main(data_path):
+    while True:
+        czi_name = display_channels_main()
+        channel = int(input('Which channel? '))
+        take_path = data_path/('pics_data/' + czi_name + '/channel_' + str(channel))              # takes everything, needs specific img/czi
+        save_path = data_path/('rgb_data/' + czi_name + '/channel_' + str(channel))      # add mkdir
+        try:        
+            try:
+                os.mkdir(save_path)         # full path
+            except:
+                os.mkdir(data_path/('rgb_data/' + czi_name))        # step before full image path, needs czi
+                os.mkdir(save_path)
+        except:
+            exist = 1
+            print(str(save_path) + ' exists')
+    
+        if exist == 1:
+            print('Need to overwrite rgb-images?')
+            check = input('If no, press 0 : ')
+            if check == '0':
+                break       # to leave before second
+                
+        rgb_split.imsplitsave(take_path, save_path)     # happens if it doesnt exist
+
+
+channel problems
+tried new_img with channel_name
+fixed:
+for c in range(num_channels):
+            channel_imgarr_all = czi_part[0, 0, :, c, 0, :, ]  # correct (69, 1557, 2290)
+            channel = c+1
+            channel_name = '/channel_' + str(channel)
+            channel_path = str(save_path) + channel_name
+            try:
+                os.mkdir(channel_path)
+            except FileExistsError: 
+                print(str(channel_name) + ' saved')
+                if input('needs change (0 = no) ? ') == 0:
+                    return
+            
+            for t in range(time):
+                img = Image.fromarray(channel_imgarr_all[t]*100)
+                img_name = ('pic_'+str(int(t+1)).zfill(2))
+                save_name = ('/' + img_name + '.png')
+                img.save(str(channel_path) +  save_name)
+                db.new_img(img_name, channel, czi_name)
+                
+
+
+database problems
+IntegrityError: UNIQUE constraint failed: images.img_name, images.czi_name
+
+new: UNIQUE (img_name, channel, czi_id),
+
+still kills after pic_01
+
+try drop
+dropped images for it
+
+saves both after channel_1 check
+bc channel 2 had no directory
+
+resave works
+
+0 = no doesnt work
+make a while True
+
+needed str '0'
+
+
+10.04.
+
+last issue:
+
+pic_split doesnt overwrite
+
+clashes with images
+IntegrityError: UNIQUE constraint failed: tiles.tile_name, tiles.img_id
+
+in tiles:
+id, x0, y0, name, img
+(1, 0, 0, 'tile_0_0.png', '[]')
+img_id wrong
+
+
+
+in imgs:
+(501, 'pic_18', None, 'B3+CHIR_d2x2-FAv-Spy650.czi', 1)
+
+problem: no czi_id
+UNIQUE (img_name, channel, czi_id) doesnt work
+
+needs set czi_id by czi_name
+def get_czis_id(czi_name):      # czi_name is from choose_czi
+    cur.execute("SELECT czi_id FROM czis WHERE czi_name=?", (czi_name, ))
+    conn.commit()
+    result = cur.fetchall()
+    return result[0][0]
+
+
+where?
+
+cur.execute("UPDATE images SET czi_id=? WHERE img_id=?", (int(czi_id), int(img_id)))
+TypeError: int() argument must be a string, a bytes-like object or a real number, not 'list'
+
+problem:
+_id is list
+_id INTEGER PRIMARY KEY
+
+    cur.execute("SELECT * FROM images")
+    result = cur.fetchall()
+    print('id, name, czi_id, czi_name, channel')
+    for row in result:
+        print(row)
+
+type(result)
+Out[148]: list
+
+type(row)
+Out[149]: tuple
+
+img_id = result[x][0]
+
+test it:
+cur.execute("SELECT czi_id FROM czis")
+result = cur.fetchall()
+print(result[0][0])
+print(type(result[0][0]))
+cur.execute("SELECT img_id FROM images")
+result = cur.fetchall()
+print(result[0][0])
+print(type(result[0][0]))
+
+both _id[0][0] int
+
+
+in function:
+img_here = tuple([czi_name, channel, img_name])
+img_id = db.get_img_id(img_here)
+img_id = [(70,), () ... ]
+
+problem in db.get_img_id
+
+problem with UNIQUE, doesnt work
+new_image had UNIQUE (img_name, channel, czi_id)	fixed to czi_name
+
+needs great db- RESET
+
+
+final:
+
+# new_img:
+UNIQUE (img_name, channel, czi_name),
+
+def set_img_czi(img_id, czi_id):                     # tile part of image
+    cur.execute("UPDATE images SET czi_id=? WHERE img_id=?", (czi_id, img_id))
+    conn.commit()
+
+def get_img_id(img_here):             
+    czi_name = img_here[0]
+    channel = img_here[1]
+    img_name = img_here[2]
+    cur.execute("""SELECT img_id FROM images
+                WHERE czi_name=? AND
+                channel=? AND
+                img_name=? """,
+                (czi_name, channel, img_name))
+    results = cur.fetchall()
+    return results[0][0]
+    conn.commit()
+
+
+in czi_read:
+
+for t in range(time):
+    img = Image.fromarray(channel_imgarr_all[t]*100)
+    img_name = ('pic_'+str(int(t+1)).zfill(2))
+    save_name = ('/' + img_name + '.png')
+    img.save(str(channel_path) +  save_name)
+    db.new_img(img_name, channel, czi_name)
+    # czi_id
+    img_here = tuple([czi_name, channel, img_name])
+    img_id = db.get_img_id(img_here)
+    db.set_img_czi(img_id, czi_id)
+
+gives full (70, 'pic_69', 1, 'B2+CTRL_d2x2-FAv-Spy650.czi', 2)
+
+
+
+
+10.04.
+
+pic_split_main(data_path)
+
+in pic_split.split_directory:
+	in db.get_img_id:
+		return results[0][0]
+		IndexError: list index out of range
+
+
+check variables
+data_path: correct
+
+in split_directory:
+pic in os.listdir(take_path)
+
+img = load_img = array
+img_here = 
+('B2+CTRL_d2x2-FAv-Spy650.czi',
+ 2,
+ '/mnt/myssd/home/Uni-Zeug/arbeit/MA_Mrowka/MA_Program/data/rgb_data/B2+CTRL_d2x2-FAv-Spy650.czi/channel_2/rgb_pic_53.png')
+
+
+problem in 
+    cur.execute("""SELECT * FROM images
+                WHERE czi_name=? AND
+                channel=? AND
+                img_name=? """,
+                (czi_name, channel, img_name))
+    results = cur.fetchall()
+
+needs name-cut
+database has no 'rgb_'
+
+img = load_img(img_name, channel, czi_name)
+
+
+database_name = single_pic_name[4:]
+
+img_here = tuple([czi_name, channel, database_name])
+img_id = db.get_img_id(img_here)
+
+
+fails again in other czi
+
+img now saved in '/pic_01.png'
+
+needs change in czi_read
+
+
+13.04.
+
+retrying process
+
+czi_read no problems
+	stored in pics_data
+
+rgb_split_main no problems
+
+pic_split_main no problems
+	adding filename at beginning
+	only problem: UNIQUE needs to drop whole table
+		maybe add drop(czi_name) 
+
+15.04.
+
+remove try-except from czi_in_db
+when needed?
+for non-existing database
+
+
+20.04.
+
+new structure to create directories
+
+def build_direc(save_path):
+    while True:
+        try:
+            os.mkdir(str(save_path).rsplit('/',1)[0].rsplit('/',1)[0])  # save_path-2
+        except FileExistsError:
+            try:
+                os.mkdir(str(save_path).rsplit('/',1)[0])  # save_path-1
+            except FileExistsError:
+                try:
+                    os.mkdir(str(save_path))
+                    break
+                except FileExistsError:
+                    print('directory' , str(save_path).rsplit('/', 1)[1], 'exists')
+                    return(int(1))
+                    break
+                    
+in the functions:
+
+exist = yolo.build_direc(save_path)
+        if int(exist) == 1:
+            print('Need to overwrite tiles?')
+            check = input('If no, press 0 : ')
+            if check == '0':
+                break       # to leave before second
+                
+     def yolo_main(data_path):
+    while True:
+        czi_name = display_channels_main(data_path)
+        channel = int(input('Which channel? '))
+        take_path = data_path/('split_data/' + czi_name + '/channel_' + str(channel))              # takes everything, needs specific img/czi
+        save_path = data_path/('yolo_data/' + czi_name + '/channel_' + str(channel))      # add mkdir
+        exist = yolo.build_direc(save_path)
+        if int(exist) == 1:
+            print('Need to overwrite tiles?')
+            check = input('If no, press 0 : ')
+            if check == '0':
+                break       # to leave before second
+        listed_pics = sorted(os.listdir(take_path))
+        
+        train61 = path/'programs/yolo/yolomodelle/train61/weights/last.pt'    # .pt == pretrained
+        model = YOLO(train61)
+        class_labels = ['apoptosis', 'mitosis']
+
+        for pic in listed_pics:     # each pic needs an os.mkdir
+            pic_take = take_path/pic
+            pic_save = save_path/pic
+            yolo.draw_boxes(pic_take, pic_save, model, class_labels)
+
+
+
+
+07.05.
+
+need to add 'install *'
+for first usage
+	seperate button in gui
+
+for less saves:
+use functions of czi_read in rgb_split in pic_split
+
+
+used packages:
+
+import torch    # used in another pack
+import numpy as np
+from pathlib import Path
+import os
+import aicspylibczi as asczi
+import cv2
+from PIL import Image, PngImagePlugin
+import sqlite3
+import math
+import cvzone
+from ultralytics import YOLO
+import sys
+
+howto install:
+
+
+
+conda-versions:
+
+conda create --name yolo-mitosis
+
+conda install python 	# includes os, sqlite3, math, sys
+conda install pytorch::pytorch
+conda install anaconda::numpy
+conda install conda-forge::pathlib
+conda install conda-forge::aicspylibczi
+conda install conda-forge::opencv
+conda install conda-forge::pillow
+conda install conda-forge::ultralytics
+
+
+
+every start:
+
+conda activate yolo-mitosis
+
+
+# Save environment definition
+conda env export > environment.yml
+
+# Recreate environment from file
+conda env create -f environment.yml
+
+
+
+12.05.
+
+docker
+https://www.geeksforgeeks.org/python/setting-up-docker-for-python-projects-a-step-by-step-guide/
+container for every
+	database
+	package
+
+pip installs inside it
+
+docker example:
+https://python.land/deployment/containerize-your-project
+
+
+FROM python:3.10.12
+
+WORKDIR /usr/src/app
+
+COPY requirements.txt .
+
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY docker-test.py .
+
+CMD ["python", "docker-test.py"]
+
+
+docker works
+need to check where which runs
+
+important : import in reqirements and file
+
+
+13.05.
+
+sudo docker build -t docker-image .
+sudo docker run -it --rm --name main docker-image
+
+problems:
+pathlib
+os
+opencv
+
+to do everything in row:
+do returns and a last print(return)
+
+always save array as variable
+
+czi_read
+czi_hold(
+
+rgb_split
+rgbsplit(von)
+
+pic_split()
+create_image
+
+
+
+15.05.
+
+consider: class
+
+
+
+20.05
+
+pic_split.create_tile needs db.new_tile
+
+
+
+
+
+25.05. 
+
+get later yolo mit label-studio
+
+for later use:
+
+splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, channel, img_id)
+
+coord_pairing = []
+for n in range(len(tile_names)):
+    coord_pairing.append([tile_names[n], tile_coords_all[n]])
+    
+coord_pairing
+Out[93]: 
+[['tile_0_0.png', [0, 0]],
+ ['tile_0_1.png', [590, 0]],
+ ['tile_0_2.png', [1180, 0]],
+ ['tile_0_3.png', [1650, 0]],
+ ['tile_1_0.png', [0, 590]],
+ ['tile_1_1.png', [590, 590]],
+ ['tile_1_2.png', [1180, 590]],
+ ['tile_1_3.png', [1650, 590]],
+ ['tile_2_0.png', [0, 918]],
+ ['tile_2_1.png', [590, 918]],
+ ['tile_2_2.png', [1180, 918]],
+ ['tile_2_3.png', [1650, 918]]]
+
+
+
+
+
+27.05.
+
+coord-funcs in main
+
+coords_by-img:
+
+tiles_sorted = sorted(t, key=lambda t : t[0])
+[array([191, 595]),
+ array([359, 103]),
+ array([958,  63]),
+ array([1268,  990]),
+ array([1268,  990]),
+ array([1304,  989]),
+
+
+
+note: works fine whwn without any db.
+	is quick round
+full program needs some first time usage setup
+
+
+
+
+28.05.
+
+curr cleared: +/- 50
+
+create a r = 50
+
+chatgpt:
+import numpy as np
+
+cx, cy = 50, 50		# center, whole array being a [100,100]
+radius = 50
+
+# coordinate grids
+x , y = np.ogrid[:arr.shape[1] , :arr.shape[0]]
+
+# circle mask
+mask = (x - cx)**2 + (y - cy)**2 <= radius**2
+
+# values inside circle
+values = arr[mask]
+
+# convert to normal Python list if wanted
+values_list = values.tolist()
+
+print(values_list)
+
+
+
+# circle
+radius = 50		# later manual input
+
+for t in range(time):
+
+img_here = img_list[t]
+coords_in_img = np.array(coords_by_img[t])     # list of arrays
+img_areas = []
+
+for cs in range(len(coords_in_img)):
+    
+    cx, cy = coords_in_img[cs][0] , coords_in_img[cs][1]		# center, whole array being a [100,100]
+
+    y , x = np.ogrid[:img_here.shape[0] , :img_here.shape[1]]
+
+    mask = (y - cy)**2 + (x - cx)**2 <= radius**2
+    
+    values = arr[mask]      # = in circle
+    img_areas.append(values)
+    
+
+shape (1558, 2290) 
+np.sum(mask == True)
+Out[153]: 7845
+np.sum(mask == False)
+Out[154]: 3559975
+
+mask works, maybe flip x/y
+
+values = img_here[mask] == len(Trues)
+are taking every value, whole img
+
+
+29.05.
+
+want small mask around coord
+
+y , x = np.ogrid[-radius:radius+1, -radius:radius+1]    # circle mask to overlay
+mask = x**2 + y**2 <= radius**2    
+area = img_here[cy-radius:cy+radius+1, cx-radius:cx+radius+1]
+
+full code:
+for t in range(time):
+
+img_here = img_list[t]
+coords_in_img = np.array(coords_by_img[t])     # list of arrays
+img_areas = []
+y , x = np.ogrid[-radius:radius+1, -radius:radius+1]    # circle mask to overlay
+mask = x**2 + y**2 <= radius**2     # circle
+
+for cs in range(len(coords_in_img)):
+    
+    cx, cy = coords_in_img[cs][0] , coords_in_img[cs][1]		# center, whole array being a [100,100]
+
+    area = img_here[cy-radius:cy+radius+1, cx-radius:cx+radius+1]
+    
+    values = area[mask]      # = in circle
+    
+    
+    img_areas.append(values)
+    
+gives:
+values = in circle area
+img_areas = list of areas in uint16 format
+
+usable with index
+
+
+
+curr workflow:
+
+czi_in_db()
+czi_read_main()
+	when comes again: click 'no' (0)
+# db.czi and db.imgs exist now 
+
+
+problem in database
+get_img_id(img_here):           # img_here = choose_img = tuple
+    czi_name = img_here[0]
+    channel = img_here[1]
+    img_name = img_here[2]
+    cur.execute("""SELECT img_id FROM images
+                WHERE czi_name=? AND
+                channel=? AND
+                img_name=? """,
+                (czi_name, channel, img_name))
+    results = cur.fetchall()
+    return results[0][0]
+    conn.commit()
+    
+results = []
+
+results[0][0] technically correct, only need database
+
+
+problem: channel -= 1 every start
+keep input beforehand
+
+
+
+need to get img in db.img_list
+
+czis get saved with name and with path
+
+
+31.05.
+area too small
+len(area)
+Out[82]: 101
+
+len(area[0])
+Out[83]: 56
+
+
+cy half length?
+cx, cy = coords_in_img[cs][0] , coords_in_img[cs][1]
+
+cx
+Out[91]: 2284
+cy
+Out[92]: 486
+
+shorter if at edge
+
+
+def coord_areas(czi_name, data_path, coords_by_img):
+    
+    # start like splitting
+    czi_path = data_path/'czi_data'/str(czi_name)
+    czi_namelist = os.listdir(data_path/'czi_data')
+    channel = int(input('Which channel? '))-1
+    czi_here = asczi.CziFile(str(czi_path))
+    time = czi_here.get_dims_shape()[0]['T'][1]
+    czi_part, _ = czi_here.read_image()
+    imgarr_all = czi_part[0, 0, :, channel, 0, :, ]  # correct (69, 1557, 2290)
+    # czi_id = db.get_czis_id(czi_name)
+    
+    img_list = []
+    
+    if czi_name in czi_namelist:
+        
+        for t in range(time):
+            img = imgarr_all[t]*100
+            img_name = ('pic_'+str(int(t+1)).zfill(2))
+            img_here = tuple([czi_name, channel, img_name])
+            # img_id = db.get_img_id(img_here)
+            img_list.append(img)
+            # img_id_list.append(img_id)
+    
+    # circle
+    radius = 50     # later input
+    
+    for t in range(time):
+        
+        img_here = img_list[t]
+        coords_in_img = np.array(coords_by_img[t])     # list of arrays
+        img_areas = []
+        y , x = np.ogrid[-radius:radius+1, -radius:radius+1]    # circle mask to overlay
+        mask = x**2 + y**2 <= radius**2     # circle
+        
+        for cs in range(len(coords_in_img)):
+            
+            cx, cy = coords_in_img[cs][0] , coords_in_img[cs][1]		# center, whole array being a [100,100]
+        
+            area = img_here[cy-radius:cy+radius+1, cx-radius:cx+radius+1]
+            
+            values = area[mask]      # = in circle
+            
+            img_areas.append(values)
+
+    return(img_areas)
+
+
+len(img_area[x]) = 7845
+
+area = 101x101
+values = numpy.uint16
+
+values = stats of pxs
+
+need means
+
+connect coords_by_img, areas_time
+	need same time
+	time = czi_here.get_dims_shape()[0]['T'][1]
+
+
+for t in range(time):
+        
+        img_here = img_list[t]
+        coords_in_img = np.array(coords_by_img[t])     # list of arrays
+        img_areas = []
+        y , x = np.ogrid[-radius:radius+1, -radius:radius+1]    # circle mask to overlay
+        mask = x**2 + y**2 <= radius**2     # circle
+        
+        for cs in range(len(coords_in_img)):
+            while True:
+                cx, cy = coords_in_img[cs][0] , coords_in_img[cs][1]		# center, whole array being a [100,100]
+                area = img_here[cy-radius:cy+radius+1, cx-radius:cx+radius+1]
+                
+                try:
+                    values = area[mask]      # = in circle
+                    img_areas.append(np.mean(values))   # would print last one in except
+                    break
+                    
+                except IndexError:
+                    break
+
+        areas_time.append(img_areas)
+
+
+01.06.
+
+new channel now in new brach
+
+changes in database.py
+	new_img INSERT INTO, now all values str
+	int(channel) didnt work
+
+
+03.06.
+
+curr state:
+input:
+	czi_name
+	(data_path) # input itself
+	channel
+	radius
+	timespan
+
+output:
+	(coords_by_img) 
+	timespan mean areas
+	
+databases?
+make saving optional
+
+display_channels_main
+    czi_name = db.choose_czi()
+    czi_read.display_channels(czi_name, path_czi)
+alone works
+
+needs loading time?
+
+needed czi_read.display_channels 
+	plt.show(block=True)
+
+
+
+
+
+
+
+
+in docker
+
+docker-compose.yaml
+docker compose up -d --build --no-cash	
+docker ps
+docker logs 'containername' -f --tail 30
+docker compose down
+docker compose down -v 		# deletes volumes
+
+
+
+08.06.
+
+databank needs better path!
+curr saves in root (main variable 'path')
+needs added /programs/databases/
+
+check which function does this
+both had
+conn = sqlite3.connect('czi_imgs_tiles.db')
+cur = conn.cursor()
+
+only uses in root
+
+now works in /data/ by adding
+conn = sqlite3.connect('data/czi_imgs_tiles.db')
+
+
+
+22.06.
+
+check every (sub-)func if it uses sqlite conn/cur
+
+big functions miss read_czi
+relies on os.listdir
+move from sqlite with directory to pure mysql db
+
+explains not saved in db
+check docker requirements
+
+full thing needs 
+	czi_in_db()
+	czi_read_main(path)
+
+
+tile_problem:
+	uses create_tile2
+	has no db.new_tile
+
+yolo-part
+model as input variable
+
+
+23.06.
+
+check for os.listdir an sqlite
+
+main:
+big_funcs:
+read_czi needs os.listdir to check if czi is in place
+need czi_in_db()
+
+czi_in_db()
+czi_read_main(data_path.parent)
+	needs an if
+
+    print('Is your czi in the list?')
+    check = input('If no, press 0 : ')
+    
+    if check == '0':
+
+        czi_in_db()
+        czi_read_main(data_path.parent)
+
+
+database:
+
+needs internet?
+
+
+
+24.06.
+
+test full process in order:
+
+~ db.look_czis_list ~
+	works
+
+czi_read.czi_save to save as images for further use
+	long in laptop performance
+
+
+'read which?'
+	works
+img_here
+Out[26]: ('B3+CHIR_d2x2-FAv-Spy650.czi', 0, 'pic_69')
+Problem channel 0
+	removing -1 from l 420: channel = int(input('Read which channel? '))-1
+
+
+~ rgb_list ~
+	works
+
+
+
+~ pic_split ~
+
+pic_split.tiles_from_czi(img, czi_name, channel, img_id)
+	after first end image
+full_im, tile_coords_all = create_image(img, img_id) # too many values to unpack (expected 2)
+
+def create_image(image, img_id):
+	should be correct
+	returns only 1
+	full_im = create_image(img, img_id)
+
+needs else tile_coords_all
+was in create_ims 2
+
+
+create_line
+
+tile_coords = []
+
+tile_coords.append([x_o, y_o])
+
+return line, tile_coords
+
+
+create_image
+
+tile_coords_all = []
+
+single_line, tile_coords = create_line2(image, y_o, y_name, img_id)         
+        full_im.append(single_line)
+        
+        for coord in tile_coords:
+            tile_coords_all.append(coord)
+
+while True:         # y-line Loop
+
+        if y_max - y_o < 640:       # wie in line
+            y_o = y_max - 640
+    
+        single_line, tile_coords = create_line2(image, y_o, y_name, img_id)         
+        full_im.append(single_line)
+        
+        for coord in tile_coords:
+            tile_coords_all.append(coord)
+        
+        if y_max - y_o == 640:
+            # print('x-Werte ', x_o, ' über : ', x_max)
+            print('end image ', img_id)
+            print('~~~~~~~~~~~~~~~~~~~~')
+            return(np.array([full_im]), tile_coords_all)
+            
+            break                   #nach ende der line und zufügen zum gesamt
+    
+basically works
+
+needs from 
+splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, channel, img_id)
+
+full_im, tile_coords_all = create_image(img, img_id)
+
+
+end tile [ 0 ][ 0 ]
+end tile [ 0 ][ 1 ]
+end tile [ 0 ][ 2 ]
+end line [ 0 ]
+~~~~~~~~~~~~~~~~~~~~
+end tile [ 1 ][ 0 ]
+end tile [ 1 ][ 1 ]
+end tile [ 1 ][ 2 ]
+end line [ 1 ]
+~~~~~~~~~~~~~~~~~~~~
+end tile [ 2 ][ 0 ]
+end tile [ 2 ][ 1 ]
+end tile [ 2 ][ 2 ]
+end image  215
+~~~~~~~~~~~~~~~~~~~~
+
+len(full_im)
+Out[78]: 3
+
+len(full_im[0])
+Out[79]: 4
+
+len(full_im[0][0])
+Out[80]: 640
+
+len(full_im[0][0][0])
+Out[81]: 640
+
+missing end tile [ 0 ][ 3 ]
+	break was before it
+
+
+
+
+~ coord pairing ~
+	works
+
+
+~ coords ~
+
+results_imgs = coords.img_coords_list(all_splitted, coord_pairing, model)    # needs array
+    IndexError: tuple index out of range
+
+    for i in range(len(splitted_img_list)):  # list of all images
+        curr_img = splitted_img_list[i][0]      # is array
+        results_img = []
+        t = 0
+        for l in range(len(curr_img)):
+            for c in range(len(curr_img[0])):
+                
+                curr_tile = curr_img[l][c]     # needs to get tile
+                
+                curr_name = tile_basics[t][0]
+                coords_start = np.array(tile_basics[t][1])      # arrays to eays + with coords
+                
+                in_tile = model(curr_tile)
+                
+                if len(in_tile) > 0:
+                    tile_coords = give_coords(in_tile)
+                    if len(tile_coords) > 0:
+                        tile_coords += coords_start
+                        results_img.append([curr_name, tile_coords])    # + coords_start
+                t += 1
+        results_all.append(results_img)
+
+error in line
+	in_tile = model(curr_line)
+	
+RuntimeError: Given groups=1, weight of size [16, 3, 3, 3], expected input[1, 1, 640, 32] to have 3 channels, but got 1 channels instead
+
+changes
+	curr_img = splitted_img_list[i]
+		doesnt need [0] anymore
+	curr_img[l][c] now correct
+
+workes
+
+
+read_part works in full_process
+give changes to other funcs
+
+
+25.06.
+
+~ look coords/area ~
+
+need to change variable_name time
+	is module
+	now tiem
+
+    return results[0][0]
+
+IndexError: list index out of range
+
+img_here
+Out[224]: ('B2+CTRL_d2x2-FAv-Spy650.czi', 1, 'pic_006')
+
+problem pic_name
+
+len(areae)
+Out[256]: 69
+
+works
+
+
+easier work:
+sort pys, unnecessary functions by use in main, full_process
+
+list necessaries:
+czi:
+	display_channels
+	channel_img
+	half_size
+	czisave
+
+rgb_split:
+	rgb_split
+	rgbsplitsave
+
+pic_split:
+	split_directory
+	tiles_from_czi
+	save_img
+	
+yolo:
+	build_direc
+	draw_boxes
+	draw_box
+	sort_names
+
+coords:
+	img_coords_list
+	
+database:
+	all
+
+read_areas:
+	area_detecting
+	timespan_czi
+	timespan_image
+	timespan_area
+
+main:
+	cut packages
+	# import torch    # used in another pack
+	# import numpy as np
+	# import cv2        # via opencv
+	# from PIL import Image, PngImagePlugin
+	# import math
+	# import time
+
+
+testing full_process:
+works
+
+
+to look at: 
+	yolo/coords
+	to see conf/ build it in
+	db.points
+
+need to implement like yolo.draw_box(results, img, labels)
+use like m, w, in give_coords
+	
+
+26.06.
+
+in full_process:
+
+splitted_img_list.append([splitted, img_id]) 
+	to use img_id in new_point give_coords
+
+czi_read.czisave(czi_name , data_path.parent)
+	still no end
+
+
+
+area by type
+
+choose
+if all:
+	coords_here= coords_by_img
+elif specific:
+	label = str(input('label : '))
+	typed_coords = db.points_by_type(label)
+	coords_here = []
+	for point in typed_coords:
+		coords_here.append([[point[2], point[3]])
+	
+	
+area_detecting(
+
+
+29.06.
+
+locks in reading czi, neads a break
+czi_read.czisave
+
+
+09.07.
+
+shortened img_list to new def
+def list_imgs(tiem, imgarr_all, czi_name, czi_id, channel):
+    img_list = []
+    img_id_list = []
+
+    try:
+        for t in range(tiem):
+            img = imgarr_all[t]*100
+            img_name = ('pic_'+str(int(t+1)).zfill(3))
+            img_here = tuple([czi_name, channel, img_name])
+            img_id = db.get_img_id(img_here)
+            db.set_img_czi(img_id, czi_id)
+            img_list.append(img)
+            img_id_list.append(img_id)
+
+    except (mysql.connector.errors.ProgrammingError, IndexError): #  as e
+        # if e.errno == 1146:
+        for t in range(tiem):
+            img = imgarr_all[t]*100
+            img_name = ('pic_'+str(int(t+1)).zfill(3))
+            db.new_img(img_name, channel, czi_name)
+            img_here = tuple([czi_name, channel, img_name])
+            img_id = db.get_img_id(img_here)
+            db.set_img_czi(img_id, czi_id)
+            img_list.append(img)
+            img_id_list.append(img_id)
+    
+    return(img_list, img_id_list)
+
+need to make the processes to no-input-versions
+all inputs in def(here)
+
+
+full_process
+inputs in function:
+data_path, model, class_labels
+czi_name
+channel
+correct
+2nd channel
+
+czi_to_coords		# store coords as self
+data_path	y
+czi_name	self.filename
+channel		self.curr_channel
+correct		self.curr_correct
+
+
+15.07.
+
+problems in gui:
+
+pic_split.split_directory
+single_pic_name = str(pic[:-4])
+database_name = single_pic_name[4:]        
+img_here = tuple([czi_name, channel, database_name])
+
+database_name = 'pic_04'
+needs channel in int
+
+
+17.07.
+
+todo: test czi_to_area
+point by point errors
+
+imgarr_all = czi_part[0, 0, :, read_channel, 0, :, ] 
+IndexError: index 2 is out of bounds for axis 3 with size 2
+Need read_channel -1
+
+splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, read_channel, img_id) # , img_id
+
+
+
+in read_areas.timespan_czi
+times_area = timespan_image(coords_in_img, img_list, radius, time, timespan, label)
+if db.type_of_point(c, img_id+1)[0][0] == str(label):
+'NoneType' object is not subscriptable
+
+type_of_point(coord, img_id):
+    query = """
+        SELECT p.point_type
+        FROM points p
+        JOIN images i ON p.img_id = i.img_id
+        WHERE p.xp = %s AND p.yp = %s AND p.img_id = %s;
+    """
+    cur.execute(query, (int(coord[0]), int(coord[1]), int(img_id)))
+    result = cur.fetchall()
+    conn.commit()
+    return result if result else None #[0][0] 
+
+result = []
+
+given:
+coord
+Out[79]: (2076, 703)
+img_id
+Out[80]: 343
+
+
+problem in gui.py:
+
+need_conf = confi/100
+TypeError: unsupported operand type(s) for /: 'QLineEdit' and 'int'
+
+make int(confi)
+
+main problem: only 1 label
+can be 'all' to work
+
+to start new dbs:
+
+
+while True:
+        try:    
+            db.new_czi(czi_name)
+            
+        except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError):
+            break
+    
+
+
+
+20.07.
+
+results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels)    # needs array
+
+TypeError: int() argument must be a string, a bytes-like object or a real number, not 'QLineEdit'
+
+test, maybe forgot merge main
+indeed, czi_part gets channel-1
+
+
+21.07.
+
+problem in list_imgs
+DatabaseError: Lock wait timeout exceeded; try restarting transaction
+get faster list_imgs
+	not possible, needs loop
+
+main problem:
+try:
+    img = rgb_list[t]
+    img_id = img_id_list[t]
+
+    splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, channel, img_id) # , img_id
+
+    # db.set_img_czi(img_id, czi_id)
+    splitted_img_list.append([splitted, img_id])       # splitted = all_splitted of img
+except mysql.connector.errors.IntegrityError:
+    print('already splitted')
+            
+skips the try
+no values later
+
+break only skips the time-loop. problem with tile_names aso now
+
+get_tiles_from_image(img_id)
+
+get coords
+
+
+22.07.
+
+need a splitted_img_list
+need splitted 
+
+try:
+img = rgb_list[t]
+img_id = img_id_list[t]
+
+splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, channel, img_id) # , img_id
+
+# db.set_img_czi(img_id, czi_id)
+splitted_img_list.append([splitted, img_id])       # splitted = all_splitted of img
+
+except mysql.connector.errors.IntegrityError:
+print('already splitted')
+# or load from db
+img_id = img_id_list[t]
+tile_names = db.get_tiles_from_image(img_id)
+tile_coords_all = db.get_tile_coords(img_id)
+
+
+splitted =
+single_line, tile_coords = create_line(image, y_o, y_name, img_id, channel)         
+full_im.append(single_line)
+        
+list of list of tiles
+
+new pic_split without db.new_tile
+
+now:
+main error in db.get_img_czi(img_id, czi_id)
+	takes time/
+	gets Unread result found
+
+
+results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels)
+IntegrityError: Duplicate entry '2076-703-71' for key 'points.xp'
+
+czi_to_coords work
+
+
+czi to area
+
+results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels)
+
+img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels)
+curr_img = splitted_img_list[i][0]
+in_tile = model(curr_tile)
+TypeError: 'str' object is not callable
+in coords.img_coords_list
+curr_img is correct
+
+model was wrong name
+train61 = data_path/'yolo_models/model61.pt'
+model = YOLO(train61)
+
+czi_name = 'B2+CTRL_d2x2-FAv-Spy650.czi'
+read_channel = 2
+look_channel = 1
+confi = 51
+modelname = 'model61.pt'
+train_name = 'yolo_models/' + modelname
+train_path = data_path/train_name
+model = YOLO(train_path)
+class_labels = 'all'
+radius = 3
+timespan = 3
+chosen_area = 'czi'
+
+db.reset_tables()
+
+
+26.07.
+
+czi_to_timeseries_gui
+give: czi/img/area
+    if czi_img_area == 'czi':
+    elif czi_img_area == 'img':
+    elif czi_img_area == 'area':
+
+now: get them to csv
+
+how create csv
+are in /databases/
+
+goal timeseries:
+full time, not timespan
+
+
+separate func to choose later, img id chosen ?
+
+
+
+
+
+
+
+
+
+
