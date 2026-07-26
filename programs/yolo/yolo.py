@@ -18,8 +18,8 @@ def build_direc(save_path):
                     os.mkdir(str(save_path))
                     break
                 except FileExistsError:
-                    print('\n directory' , str(save_path).rsplit('/', 1)[1], 'exists')
-                    return('1')
+                    # print('\n directory' , str(save_path).rsplit('/', 1)[1], 'exists')
+                    # return('1')
                     break
 
 
