@@ -35,6 +35,15 @@ def give_coords(results, need_conf, class_labels, img_id, coords_start):        
     return coords_all
           
 
+# def coords_tile():
+
+
+# def coords_img():
+    # for:
+        # coords_tile()
+
+
+
 def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels):  # splitted_img_list == czi_tile_list
                                         # tile_basics = [name, coords]
     results_all = []
@@ -45,7 +54,7 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
         t = 0
         for l in range(len(curr_img)):
             for c in range(len(curr_img[0])):
-                
+                print('img', i, 'tile', l, c)
                 curr_tile = curr_img[l][c]     # needs to get tile
                 
                 curr_name = tile_basics[t][0]
