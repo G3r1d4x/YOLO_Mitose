@@ -2,37 +2,83 @@
 import PyQt5.QtCore as qcore
 import PyQt5.QtWidgets as qwid
 import PyQt5.QtGui as qgui
-import PIL as pil
+import PIL
 import sys
 from pathlib import Path
+# import os
+import aicspylibczi as asczi
+from ultralytics import YOLO
+# import sys
+# import mysql.connector
+
 
 path = Path(__file__).resolve().parent.parent.parent
 sys.path.append(str(path))
 programs = path/'programs/'
 data_path = path/'data/'
 
+import programs.main as main
 import programs.databases.database as db
 import programs.read_czi.czi_read as czi_read
+import programs.rgb_split.rgb_split as rgb_split
+import programs.pic_split.pic_split as pic_split
+# import programs.yolo.yolo as yolo
+# import programs.coords.coords as coords
+import programs.read_areas.read_areas as read_areas
+
+
+#%% for console
+
+class text_console(qcore.QObject):
+    text = qcore.pyqtSignal(str)
+
+    def __init__(self, original_stream):
+        super().__init__()
+        self._original = original_stream     # keep IPython's stream alive
+
+    def write(self, text_here):
+        if text_here:
+            self.text.emit(str(text_here))
+            qwid.QApplication.processEvents()   # reload line, can be much process
+        if self._original:                   # also write to IPython console
+            self._original.write(text_here)
+            self._original.flush()
+
+    def flush(self):
+        if self._original:
+            self._original.flush()
 
 #%% test for choosing czi
 
-base = ['Base', 'Read a czi', 'Look at images']
+base = ['Full function', 'Reference czi', 'Look at images']
 
-read_funcs = ['', 'czi to coords', 'read_czi', 'rgb_split', 'pic_split', 'yolo', 'coords'] 
+read_funcs = ['czi to coords', 'save_czi', 'read_czi', 'rgb_split', 'pic_split', 'coords'] 
 
-look_funcs = ['', 'areas of czi', 'areas of image', 'single area']
+look_funcs = ['areas of czi', 'areas of image', 'single area', 'points by type']
 
 class MainWindow(qwid.QMainWindow):     # to start window and use functions on self
     def __init__(self, choosings):     # start
         super().__init__()
         
         # self.butt_check = False
-        self.current_func = None
-        self.current_czi = None
-        self.curr_channel = None
+        self.curr_func = 'Full function'
+        self.curr_czi = None
+        self.curr_read_channel = None
+        self.curr_look_channel = None
+        self.curr_img = None
+        self.curr_img_id = None
+        self.curr_tile = None
+        self.tile_name_list = None
+        self.curr_coords = None
+        self.curr_confi = 51
         self.radius_now = None
         self.time_now = None
         self.timespan_now = None
+        self.filename = None
+        self.class_labels = 'all'
+        self.modelname = 'model61.pt'
+        
+        # set values
         
 
         self.setWindowTitle("CZI Reader")       # self == qwid.QMainWindow
@@ -41,10 +87,9 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
         self.layoutbase = qwid.QGridLayout()     # 2 x 2
         self.layoutOL = qwid.QGridLayout()       # up left, choosing functions
-        self.layoutOM = qwid.QGridLayout()       # up mid, show input variables
         self.layoutOR = qwid.QGridLayout()       # up right, show ilog
-        self.layoutUL = qwid.QHBoxLayout()       # down left, show image
-        self.layoutUR = qwid.QHBoxLayout()       # down right, show image
+        self.layoutUL = qwid.QGridLayout()       # down left, show image
+        self.layoutUR = qwid.QGridLayout()       # down right, show image
 
         
         # up left
@@ -54,29 +99,37 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         self.func_list = qwid.QComboBox()       # read or look
         self.sub_func_list = qwid.QComboBox()   # depend on first
-        # self.func_data_list = qwid.QComboBox()   # display data the function can be used on
+        self.sub_func_list.currentTextChanged.connect(self.select_czi_function)     # type: PyQt5.QtCore.QMetaObject.Connection
+        # elif look
+        self.sub_func_list.currentTextChanged.connect(self.select_look_function)
+        # elif look
+        # full_process
+        
+        # self.func_data_list = qwid.QComboBox()
+
         self.func_data_list = qwid.QPushButton('Browse czis')      # open czi directory
+        self.func_data_list.clicked.connect(self.browse_czi)
+        
+        self.load_imgs_button = qwid.QPushButton('Load Images')      # open czi directory
+        self.load_imgs_button.clicked.connect(self.load_imgs)
+        
+        self.load_tiles_button = qwid.QPushButton('Load Tiles')      # open czi directory
+        self.load_tiles_button.clicked.connect(self.load_tiles)
+
+        self.load_coords_button = qwid.QPushButton('Load Coordinates')      # open czi directory
+        self.load_coords_button.clicked.connect(self.load_coords)
+        
+        
         self.func_img_list = qwid.QComboBox()
         self.func_tile_list = qwid.QComboBox()
         self.func_point_list = qwid.QComboBox()
-        self.choose_channel = qwid.QLineEdit()
+        self.choose_read_channel = qwid.QLineEdit()
+        self.choose_look_channel = qwid.QLineEdit()
+        
         
         self.func_list.addItems(base)      # objects to choose from        
         self.func_list.currentTextChanged.connect(self.select_base_function)     # type: PyQt5.QtCore.QMetaObject.Connection
-        
-        
-        # if czi
-        self.sub_func_list.currentTextChanged.connect(self.select_czi_function)     # type: PyQt5.QtCore.QMetaObject.Connection
-        
-        self.func_data_list.clicked.connect(self.browse_czi)
-        
-        # elif look
-        self.sub_func_list.currentTextChanged.connect(self.select_look_function)
-        
-        # self.func_data_list.currentTextChanged.connect(self.channel_choice)
-        # self.sub_func_list.currentTextChanged.connect(self.select_czi_function)
-        
-        
+
         func_text = qwid.QLabel('Main part :')
         self.layoutOL.addWidget(func_text, 1, 0)
         self.layoutOL.addWidget(self.func_list, 1, 1)
@@ -89,56 +142,98 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.layoutOL.addWidget(data_text, 3, 0)
         self.layoutOL.addWidget(self.func_data_list, 3, 1)
         
-        channel_text = qwid.QLabel('Channel :')
-        self.layoutOL.addWidget(channel_text, 4, 0)
-        self.layoutOL.addWidget(self.choose_channel, 4, 1)
+        self.layoutOL.addWidget(self.load_imgs_button, 4, 1)
         
         img_text = qwid.QLabel('Image :')
-        self.layoutOL.addWidget(img_text, 5, 0)
-        self.layoutOL.addWidget(self.func_img_list, 5, 1)
+        self.layoutOL.addWidget(img_text, 6, 0)
+        self.layoutOL.addWidget(self.func_img_list, 6, 1)
+        
+        self.layoutOL.addWidget(self.load_tiles_button, 7, 1)
         
         tile_text = qwid.QLabel('Tile :')
-        self.layoutOL.addWidget(tile_text, 6, 0)
-        self.layoutOL.addWidget(self.func_tile_list, 6, 1)
+        self.layoutOL.addWidget(tile_text, 8, 0)
+        self.layoutOL.addWidget(self.func_tile_list, 8, 1)
         
-        point_text = qwid.QLabel('Coordinates :')
-        self.layoutOL.addWidget(point_text, 7, 0)
-        self.layoutOL.addWidget(self.func_point_list, 7, 1)
+        self.layoutOL.addWidget(self.load_coords_button, 9, 1)
+        
+        point_text_2 = qwid.QLabel('Choose Coordinates :')
+        self.layoutOL.addWidget(point_text_2, 10, 0)
+        self.layoutOL.addWidget(self.func_point_list, 10, 1)
         
         self.layoutbase.addLayout(self.layoutOL, 0, 0)
         
         
+        # up right, variables
         
-        
-        # up mid, variables
-        
-        main_text_OM = qwid.QLabel('Value input')
-        self.layoutOM.addWidget(main_text_OM, 0, 0)
+        main_text_OR = qwid.QLabel('Value input')
+        self.layoutOR.addWidget(main_text_OR, 0, 0)
         
         self.name_input = qwid.QLineEdit()
+                
+        self.model = qwid.QPushButton('Browse models')      # open directory
+        self.model.clicked.connect(self.browse_models)
+        
+        # self.class_labels = []
+        self.new_label = qwid.QLineEdit()
+        self.new_label.returnPressed.connect(self.append_label)
+        # self.add_label = qwid.QPushButton('Add label')      # open directory
+        # self.add_label.clicked.connect(self.append_label)
+        
+        self.display_labels = qwid.QListWidget()
+        self.display_labels.setFixedHeight(56)
+        self.display_labels.setSelectionMode(qwid.QListWidget.SingleSelection)
+        self.del_labels = qwid.QPushButton('Delete labels')      # open directory
+        self.del_labels.clicked.connect(self.clear_labels)
+
+        self.curr_confi = qwid.QLineEdit()
         self.curr_radius = qwid.QLineEdit()
         self.curr_time = qwid.QLineEdit()
         self.curr_timespan = qwid.QLineEdit()
         
 
-
         # input        
         
-        czi_name = qwid.QLabel('New CZI :')
-        self.layoutOM.addWidget(czi_name, 1, 0)
-        self.layoutOM.addWidget(self.name_input, 1, 1)        
+        read_channel_text = qwid.QLabel('Reference channel :')
+        self.layoutOR.addWidget(read_channel_text, 2, 0)
+        self.layoutOR.addWidget(self.choose_read_channel, 2, 1)
+        
+        look_channel_text = qwid.QLabel('Leak channel :')
+        self.layoutOR.addWidget(look_channel_text, 3, 0)
+        self.layoutOR.addWidget(self.choose_look_channel, 3, 1)
+        
+        
+        model_name = qwid.QLabel('YOLO Model :')
+        self.layoutOR.addWidget(model_name, 4, 0)
+        self.layoutOR.addWidget(self.model, 4, 1)  
+        
+        
+        
+        
+        # input labels
+        
+        # write in box (3, 1), append to list, display list (4, 0), option to del all(4, 1)
+        label_text = qwid.QLabel('Class labels :')
+        self.layoutOR.addWidget(label_text, 5, 0)
+        self.layoutOR.addWidget(self.new_label, 5, 1)
+        self.layoutOR.addWidget(self.del_labels, 6, 0)    
+        self.layoutOR.addWidget(self.display_labels, 6, 1)
+        
+        
+        confi_input = qwid.QLabel('Confidence in % :')
+        self.layoutOR.addWidget(confi_input, 7, 0)
+        self.layoutOR.addWidget(self.curr_confi, 7, 1)
         
         radius_input = qwid.QLabel('Radius in px :')
-        self.layoutOM.addWidget(radius_input, 2, 0)
-        self.layoutOM.addWidget(self.curr_radius, 2, 1)
+        self.layoutOR.addWidget(radius_input, 8, 0)
+        self.layoutOR.addWidget(self.curr_radius, 8, 1)
         
         time_input = qwid.QLabel('Time :')
-        self.layoutOM.addWidget(time_input, 3, 0)
-        self.layoutOM.addWidget(self.curr_time, 3, 1)
+        self.layoutOR.addWidget(time_input, 9, 0)
+        self.layoutOR.addWidget(self.curr_time, 9, 1)
         
         timespan_input = qwid.QLabel('Timespan :')
-        self.layoutOM.addWidget(timespan_input, 4, 0)
-        self.layoutOM.addWidget(self.curr_timespan, 4, 1)
+        self.layoutOR.addWidget(timespan_input, 10, 0)
+        self.layoutOR.addWidget(self.curr_timespan, 10, 1)
         
         
         # show_radius = qwid.QLabel(f'Radius : ' + str(self.radius_now))
@@ -147,47 +242,86 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
 
-        self.layoutbase.addLayout(self.layoutOM, 0, 1)
+        self.layoutbase.addLayout(self.layoutOR, 0, 1)
 
+
+
+        # down left, log
         
-
-
-
-
-        # up right, log
-
-        main_text_OR = qwid.QLabel('Work Log')
-        self.layoutOR.addWidget(main_text_OR, 0, 0)
-
-
-
-        self.layoutbase.addLayout(self.layoutOR, 0, 2)
-
-
-
-
-
-
-        # down left
-
-
-        self.imageUL = qwid.QLabel()
         
-        self.pixmap = qgui.QPixmap('catpic.png')        # works but needs function
-        # self.show_img(PIL.img)
-        self.imageUL.setPixmap(self.pixmap)
-
-        self.layoutUL.addWidget(self.imageUL)
+        
+        self.console = qwid.QTextEdit()
+        self.console.setReadOnly(True)
+        self.console.setStyleSheet('background-color: gray; color: lightgreen; ')
+        
+        
+        _original_out = sys.stdout
+        _original_err = sys.stderr
+                
+        self.con_out = text_console(_original_out)
+        self.con_out.text.connect(lambda t: self.print_to_console(t, error=False))
+        sys.stdout = self.con_out                # ← sys.stdout, not sys.consol_out
+        
+        self.con_err = text_console(_original_err)
+        self.con_err.text.connect(lambda t: self.print_to_console(t, error=True))
+        sys.stderr = self.con_err   
+        
+        self.layoutUL.addWidget(self.console, 0, 0)
+        
         self.layoutbase.addLayout(self.layoutUL, 1, 0)
 
 
         # down right
+        
+        filename_text = qwid.QLabel('Current czi : ')
+        self.layoutUR.addWidget(filename_text, 0, 0)
+        self.filename_display = qwid.QLineEdit()
+        self.filename_display.setReadOnly(True)
+        self.layoutUR.addWidget(self.filename_display, 0, 1)
+        
+        time_length_text = qwid.QLabel('Length czi : ')
+        self.layoutUR.addWidget(time_length_text, 1, 0)
+        self.time_length_display = qwid.QLineEdit()
+        self.time_length_display.setReadOnly(True)
+        self.layoutUR.addWidget(self.time_length_display, 1, 1)
 
-        text = qwid.QLabel('image placeholder')
-        self.layoutUR.addWidget(text)
+        img_id_text = qwid.QLabel('Current Image ID : ')
+        self.layoutUR.addWidget(img_id_text, 2, 0)
+        self.img_id_display = qwid.QLineEdit()
+        self.img_id_display.setReadOnly(True)
+        self.layoutUR.addWidget(self.img_id_display, 2, 1)
+        
+        tile_id_text = qwid.QLabel('Current Tile ID : ')
+        self.layoutUR.addWidget(tile_id_text, 3, 0)
+        self.tile_id_display = qwid.QLineEdit()
+        self.tile_id_display.setReadOnly(True)
+        self.layoutUR.addWidget(self.tile_id_display, 3, 1)
+        
+        modelname_text = qwid.QLabel('Current yolo model : ')
+        self.layoutUR.addWidget(modelname_text, 4, 0)
+        self.modelname_display = qwid.QLineEdit()
+        self.modelname_display.setReadOnly(True)
+        self.layoutUR.addWidget(self.modelname_display, 4, 1)
+
+        self.start_button = qwid.QPushButton('Start')      # open czi directory
+        self.start_button.clicked.connect(self.start_chosen)
+        self.layoutUR.addWidget(self.start_button, 5, 1)
         
         self.layoutbase.addLayout(self.layoutUR, 1, 1)
+        
+        
+        
+        # set start values
+        
+        self.choose_read_channel.setText('2')
+        self.choose_look_channel.setText('1')
+        self.display_labels.addItem('all')
+        self.modelname_display.setText('model61.pt')
+        self.curr_confi.setText('51')
+        self.curr_radius.setText('3')
+        self.curr_timespan.setText('3')
 
+        # final layout
 
         container = qwid.QWidget()
         container.setLayout(self.layoutbase) 
@@ -206,126 +340,211 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
     def select_base_function(self, chosen_func):        # in init choose from list
         self.sub_func_list.clear()
     
-        if chosen_func == 'Base':
+        if chosen_func == '':
             self.chosen_func()              # return to start, no choosing below
             
         elif chosen_func == 'Read a czi':
-            self.sub_func_list.addItems(read_funcs)                 # needs argument
-            
+            self.sub_func_list.addItems(read_funcs)
+
         elif chosen_func == 'Look at images':
             self.sub_func_list.addItems(look_funcs)
 
 
     def select_data(self, chosen_data):
-        import programs.databases.database as db    # for use in main
-        self.func_data_list.clear()
+        # import programs.databases.database as db    # for use in main
 
-        if chosen_data in (1, 2):
-            self.select_czi()
-            # self.browse_czi(self)
+        if chosen_data == 1:
+            print('Choose CZI , Channel, model')
+            self.browse_czi()
+            self.channel_choice()
+
+        elif chosen_data == 2:
+            print('Choose CZI')
+            # self.select_czi()
+            self.browse_czi
+            # self.channel_choice()
         elif chosen_data in (3, 4):
-            self.select_czi()
-            self.select_img()
-        elif chosen_data in (5, 6):
-            self.select_czi()
-            self.select_img()
-            self.select_tile()
-        elif chosen_data in (7):
-            self.select_czi()
-            self.select_img()
-            self.select_tile()
-            self.select_coords()
-
-    def select_czi(self):
-        self.data_name_list = []
-        data_list = db.look_czis_list()
-        for row in data_list:
-            self.data_name_list.append(row[1])
-        self.func_data_list.clear()
-        self.func_data_list.addItem('')
-        self.func_data_list.addItems(self.data_name_list) 
+            print('Choose CZI , Channel')
+            self.browse_czi()
+            self.channel_choice()
+            # self.select_img()            
+        elif chosen_data == 5:
+            print('Choose CZI , Channel , Image , Tile')
+            self.browse_czi()
+            self.channel_choice()
         
-        self.func_data_list.currentTextChanged.connect(self.store_czi_name)
-        self.func_data_list.currentTextChanged.connect(self.compare_channels)
-        return(self.data_name_list)
+        elif chosen_data == 6:
+            print('Choose CZI, Image, Tile, Channel, model')
+            self.browse_czi()
+            self.channel_choice()
+            
+        elif chosen_data == 7:
+            print('Choose CZI, Channel, label, radius, time, timespan')
+            self.browse_czi()
+            self.channel_choice()
+        
+        elif chosen_data == 8:
+            print('Choose CZI, Channel, Image, label, radius, time, timespan')
+            self.browse_czi()
+            self.channel_choice()
+            
+        elif chosen_data == 9:
+            print('Choose CZI , Channel, label, radius, time, timespan, coords')
+            self.browse_czi()
+            self.channel_choice()
+            
+        elif chosen_data == 10:
+            print('Choose CZI , Channel , Label')
+            self.browse_czi()
+            self.channel_choice()
+
+        
+
+    # def select_czi(self):
+    #     self.data_name_list = []
+    #     data_list = db.return_czis_list()
+    #     for row in data_list:
+    #         self.data_name_list.append(row[1])
+    #     self.func_data_list.clear()
+    #     self.func_data_list.addItem('')
+    #     self.func_data_list.addItems(self.data_name_list) 
+        
+    #     self.func_data_list.currentTextChanged.connect(self.store_czi_name)
+    #     self.func_data_list.currentTextChanged.connect(self.compare_channels)
+    #     # return(self.data_name_list)
     
-        
-    def select_img(self):
-        self.data_name_list = []
-        self.img_name_list = []
-        data_list = db.look_czis_list()
-        img_list = db.look_imgs_list()
-        for row in data_list:
-            self.data_name_list.append(row[1])
-        for row in img_list:
-            self.img_name_list.append(row[1])
-        self.func_img_list.clear()
-        self.func_img_list.addItem('')
-        self.func_img_list.addItems(self.img_name_list)
-        return(self.data_name_list, self.img_name_list)
-
-    def select_tile(self):
-        self.data_name_list = []
-        self.img_name_list = []
-        self.tile_name_list = []
-        data_list = db.look_czis_list()
-        img_list = db.look_imgs_list()
-        tile_list = db.look_tiles_list()
-        for row in data_list:
-            self.data_name_list.append(row[1])
-        for row in img_list:
-            self.img_name_list.append(row[1])
-        for row in tile_list:
-            self.tile_name_list.append(row[1])
-        self.func_tile_list.clear()
-        self.func_tile_list.addItem('')
-        self.func_tile_list.addItems(self.tile_name_list)
-        return(self.data_name_list, self.img_name_list, self.tile_name_list)
-
-    def select_coords(self):
-        self.data_name_list = []
-        self.img_name_list = []
-        self.tile_name_list = []
-        self.coords_list = []
-        data_list = db.look_czis_list()
-        img_list = db.look_imgs_list()
-        tile_list = db.look_tiles_list()
-        point_list = db.look_points_list()
-        for row in data_list:
-            self.data_name_list.append(row[1])
-        for row in img_list:
-            self.img_name_list.append(row[1])
-        for row in tile_list:
-            self.tile_name_list.append(row[1])
-        for row in point_list:
-            self.coords_list.append(row[1])
-        self.func_point_list.clear()
-        self.func_point_list.addItem('')
-        self.func_point_list.addItems(self.coords_list)
-        return(self.data_name_list, self.img_name_list, self.tile_name_list, self.coords_list)
-
-
-    def store_czi_name(self, czi_name):
-        self.current_czi = czi_name         # to use globally
-
-    def compare_channels(self, czi_name):
-        path_czi = data_path/'czi_data/'
-        czi_read.display_channels(self.current_czi, path_czi)
-
-    def channel_choice(self):
-        self.curr_channel = None
-        self.compare_channels(self.current_czi)
-        self.curr_channel = self.choose_channel.text()   # input
-
-
-
     # select browse
     def browse_czi(self):
-        czi_path, _ = qwid.QFileDialog.getOpenFileName(self, 'Select czi', str(data_path/'czi_data/'))
-        if czi_path:
-            path = Path(czi_path)
-            self.filename_edit.setText(str(path))
-        return(self.filename_edit)
+        self.czi_path, _ = qwid.QFileDialog.getOpenFileName(self, 'Select czi', str(data_path/'czi_data/'))
+        if self.czi_path:   
+            self.full_path = Path(self.czi_path)
+            self.curr_czi = str(self.full_path.name)          # gives 'name.czi'
+            self.filename_display.setText(self.curr_czi)        # displays on right side
+            czi_here = asczi.CziFile(str(self.full_path))
+            time_czi = czi_here.get_dims_shape()[0]['T'][1]
+            self.time_length_display.setText(str(time_czi))
+            self.func_data_list.clicked.connect(self.compare_channels)
+            
+
+    def load_imgs(self):
+        self.img_name_list = []
+        img_list = db.img_names_by_czi(self.curr_czi)
+        for row in img_list:
+            self.img_name_list.append(row[0])
+        self.func_img_list.clear()
+        # self.func_img_list.addItem('')
+        self.func_img_list.addItems(self.img_name_list)
+        self.func_img_list.activated.connect(self.load_curr_img)
+        
+    def load_curr_img(self):    
+        self.curr_img = self.func_img_list.currentText()
+        print(self.curr_img)
+
+
+    def get_img_id(self):
+        curr_czi = self.curr_czi
+        channel = self.choose_read_channel.text()
+        curr_img = self.curr_img
+        img_tuple = tuple([curr_czi, channel, curr_img])
+        print(img_tuple)
+        curr_img_id = db.get_img_id(img_tuple)
+        self.curr_img_id = curr_img_id
+        
+
+    def load_tiles(self):
+        self.get_img_id()
+        img_id = self.curr_img_id
+        tile_name_list = db.get_tiles_from_image(img_id)
+        self.img_id_display.setText(str(self.curr_img_id))
+        self.tile_name_list = tile_name_list
+        self.tile_name_list = list(dict.fromkeys(self.tile_name_list))
+        self.func_tile_list.addItems(self.tile_name_list)
+        self.func_tile_list.activated.connect(self.load_curr_tile)
+
+    def load_curr_tile(self):    
+        self.curr_tile = self.func_tile_list.currentText()
+        self.get_tile_id()
+        print(self.curr_tile)
+        
+    def get_tile_id(self):
+        img_id = self.curr_img_id
+        tile_name = self.curr_tile
+        channel = db.get_img_channel(img_id)
+        tile_id = db.get_tile_id(tile_name, img_id, channel)
+        
+        self.curr_tile_id = tile_id
+        self.tile_id_display.setText(str(self.curr_tile_id))
+        
+
+    # def select_tile(self):
+    #     img_name_list = []
+    #     tile_name_list = self.tile_name_list
+    #     print('select tile')
+    #     img_list = db.img_names_by_czi(self.curr_czi)
+    #     tile_list = db.get_tiles_from_image(self.curr_img_id)
+    #     for row in img_list:
+    #         img_name_list.append(row[0])
+    #     for row in tile_list:
+    #         self.tile_name_list.append(row)
+    #     self.tile_name_list = list(dict.fromkeys(self.tile_name_list))      # removes duplicates
+    #     print(self.tile_name_list)
+    #     self.func_tile_list.clear()
+    #     self.func_tile_list.addItem('')
+    #     self.func_tile_list.addItems(self.tile_name_list)
+    #     self.curr_tile = self.func_tile_list.currentText()
+    #     # return(self.data_name_list, self.img_name_list, self.tile_name_list)
+
+
+    def load_coords(self):
+        self.get_img_id()
+        img_id = self.curr_img_id
+        point_list = db.get_coords_from_image(img_id)
+        self.img_id_display.setText(str(self.curr_img_id))
+        self.point_list = point_list
+        self.func_point_list.addItems(self.point_list)
+        self.func_point_list.activated.connect(self.load_curr_tile)
+        for row in self.point_list:
+            print(row)
+
+    def points_in_tile(self):
+        img_id = self.curr_img_id
+        points_here = db.points_by_img(img_id)
+        for row in points_here:
+            print(row)
+
+
+    # def select_coords(self):
+    #     self.img_name_list = []
+    #     self.tile_name_list = []
+    #     self.coords_list = []
+    #     img_list = db.return_imgs_list()
+    #     tile_list = db.return_tiles_list()
+    #     point_list = db.return_points_list()
+    #     for row in img_list:
+    #         self.img_name_list.append(row[1])
+    #     for row in tile_list:
+    #         self.tile_name_list.append(row[3])
+    #     for row in point_list:
+    #         self.coords_list.append([row[2], row[3]])
+    #     self.func_point_list.clear()
+    #     self.func_point_list.addItem('')
+    #     self.func_point_list.addItems(self.coords_list)
+    #     self.curr_point = self.func_point_list.currentData()
+        # return(self.data_name_list, self.img_name_list, self.tile_name_list, self.coords_list)
+
+
+
+    def compare_channels(self):
+        czi_read.display_channels(self.curr_czi, (data_path/'czi_data/'))
+
+    def channel_choice(self):
+        self.curr_read_channel = None
+        self.compare_channels()
+        self.curr_read_channel = self.choose_read_channel.text()   # input
+
+
+
+    
 
 
 
@@ -343,8 +562,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
     def select_czi_function(self, chosen_czi_func):
         if chosen_czi_func == 'czi to coords':
             self.select_data(1)
-            
+
         elif chosen_czi_func == 'read_czi':
+            self.select_data(2)
+            
+        elif chosen_czi_func == 'save_czi':
             self.select_data(2)
         
         elif chosen_czi_func == 'rgb_split':
@@ -361,68 +583,130 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
          
 
 
-        
-
-
-
     # look funcs
     
 
     def select_look_function(self, chosen_look_func):
         if chosen_look_func == 'areas of czi':
-            self.select_data(1)         # only czi
+            self.select_data(7)         # only czi
             
         elif chosen_look_func == 'areas of image':
-            self.select_data(3)         # czi amd img
+            self.select_data(8)         # czi amd img
         
         elif chosen_look_func == 'single area':
-            self.select_data(7)         # needs new coords
+            self.select_data(9)         # needs new coords
+        
+        elif chosen_look_func == 'points by type':
+            self.select_data(10)         # needs new coords
+        
+        
+    def browse_models(self):
+        self.model_path, _ = qwid.QFileDialog.getOpenFileName(self, 'Select czi', str(data_path/'yolo_models/'))
+        if self.model_path:
+            self.full_path = Path(self.model_path)
+            self.modelname = str(self.full_path.name)          # gives 'name.czi'
+            self.modelname_display.setText(self.modelname)        # displays on right side
+            # self.func_data_list.clicked.connect(self.compare_channels)
+
+
+    def store_correct(self, correct_in):
+        self.correct_here = correct_in
+
+    def input_correct(self):
+        # self.correct_now = None
+        self.correct_now = int(self.curr_confi.text())
         
 
     def store_radius(self, radius_in):
         self.radius_here = radius_in
 
     def input_radius(self):
-        self.radius_now = None
+        # self.radius_now = None
         self.radius_now = int(self.curr_radius.text())
-
 
     def store_time(self, time_in):
         self.time_here = time_in
 
     def input_time(self):
-        self.time_now = None
+        # self.time_now = None
         self.time_now = int(self.curr_time.text())
         
     def store_timespan(self, timespan_in):
         self.timespan_here = timespan_in
 
     def input_timespan(self):
-        self.timespan_now = None
+        # self.timespan_now = None
         self.timespan_now = int(self.curr_timespan.text())
 
+    def append_label(self):
+        label = self.new_label.text()
+        self.class_labels.append(label)
+        self.display_labels.addItem(label)
+        self.new_label.clear()
+
+    def clear_labels(self):
+        self.class_labels.clear()
+        self.display_labels.clear()
 
 
+    # full process
 
-
-
-
-
-
-
-
-
+    def full_czi_coord_gui(self):
+        czi_name = self.curr_czi
+        read_channel = self.curr_read_channel
+        look_channel = self.curr_look_channel
+        confidence = self.curr_confi.text()
+        modelname = str(self.modelname_display)
+        train_name = 'yolo_models/' + modelname
+        train_path = data_path/train_name
+        model = YOLO(train_path)
+        class_labels = self.class_labels
+        
+        self.areae = main.full_process_gui(data_path, czi_name, read_channel, look_channel, confidence, model, class_labels)
 
 
     # show images
     
     def show_img(self, img_pil):
-        img = pil.ImageQt(img_pil)
+        img = PIL.ImageQt(img_pil)
         pixmap = qgui.QPixmap.fromImage(img)
         self.image_label.setPixmap(pixmap)
     
 
 
+    # down left
+    # print console
+    
+    def print_to_console(self, text, error=False):
+        if error:
+            self.console.setTextColor(qcore.Qt.red)
+        else:
+            self.console.setTextColor(qcore.Qt.green)
+        self.console.moveCursor(qgui.QTextCursor.End)
+        self.console.insertPlainText(text)
+
+    def closeEvent(self, event):
+
+        # print('closing')
+        event.accept()
+
+
+    def chosen_func(self):
+        # print('has been chosen')
+        func_outside()
+        
+
+# def func_outside():
+#     print('this is from outside')
+    
+
+# app = qwid.QApplication(sys.argv)
+
+# window = MainWindow(base)
+
+# # need this order
+# window.show()
+# app.exec()
 
 
 
@@ -433,6 +717,157 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
 
+#%%
+
+
+
+    def czi_read_gui(self):
+        print('now reading \n', self.curr_czi)
+        czi_name_here = str(self.curr_czi)
+        czi_read.czi_read(czi_name_here, data_path)
+        print('reading done')
+        
+    def czi_save_gui(self):
+        print('now reading \n', self.curr_czi)
+        czi_name_here = str(self.curr_czi)
+        db.new_czi(czi_name_here)
+        czi_read.czisave_gui(czi_name_here, data_path)
+        print('reading done')
+
+    def rgb_split_gui(self):
+        czi_name_here = self.curr_czi
+        channel = str(self.choose_read_channel.text())
+        take_path = data_path/('pics_data/' + czi_name_here + '/channel_' + channel)              # takes everything, needs specific img/czi
+        save_path = data_path/('rgb_data/' + czi_name_here + '/channel_' + channel)      # add mkdir
+        
+        rgb_split.rgbsplitsave(take_path, save_path)
+        print('splitting done')
+
+    def pic_split_gui(self):
+        czi_name_here = self.curr_czi
+        channel = str(self.choose_read_channel.text())
+        take_path = data_path/('rgb_data/' + czi_name_here + '/channel_' + channel)             # takes everything, needs specific img/czi
+        save_path = data_path/('split_data/' + czi_name_here + '/channel_' + channel)      # add mkdir
+        
+        pic_split.split_directory_by_czi(take_path, save_path, channel, czi_name_here)
+        print('splitting done')
+
+    def coords_gui(self):
+        czi_name_here = self.curr_czi
+        channel = str(self.choose_read_channel.text())
+        take_path = data_path/('split_data/' + czi_name_here) # + '/channel_' + channel)              # takes everything, needs specific img/czi
+        save_path = data_path/('marked_data/' + czi_name_here) # + '/channel_' + channel)      # add mkdir
+        # coords.split_directory(take_path, save_path, self.curr_read_channel, czi_name_here)
+
+    def coords_of_czi_gui(self):
+        czi_name = self.curr_czi
+        channel = self.curr_read_channel
+        need_conf = int(self.curr_confi.text())
+        self.coords_of_czi = main.czi_to_coords_gui(data_path, czi_name, channel, need_conf)
+
+
+
+
+    def get_area_gui(self):
+        czi_name = self.curr_czi
+        read_channel = self.curr_read_channel
+        look_channel = self.curr_look_channel
+        confi = int(self.curr_confi.text())
+        modelname = str(self.modelname_display)
+        train_name = 'yolo_models/' + modelname
+        train_path = data_path/train_name
+        model = YOLO(train_path)
+        class_labels = self.class_labels
+        radius = self.curr_radius
+        timespan = self.curr_timespan
+        chosen_func = self.display_labels
+        
+        main.czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan, chosen_func)
+
+
+
+
+
+
+    # read area 
+
+
+    def timespan_area_gui(self):
+        radius = self.curr_radius
+        time = self.curr_time
+        timespan = self.curr_timespan
+        channel = self.curr_look_channel
+        coords = self.curr_point
+        img_id = self.curr_img_id
+        
+        czi_here = asczi.CziFile(str(self.czi_path))
+        czi_part, _ = czi_here.read_image()
+        imgarr_all = czi_part[0, 0, :, channel, 0, :, ]
+        
+        img_list = []
+        
+        for t in range(time):
+            img = imgarr_all[t]
+            img_list.append(img)
+        
+        coords_area = read_areas.timespan_area(coords, img_list, radius, img_id, timespan)
+        self.detected_coords = coords_area
+        
+        
+    def timespan_image_gui(self):
+        radius = self.curr_radius
+        time = self.curr_time
+        timespan = self.curr_timespan
+        channel = self.curr_look_channel
+        label = self.class_labels
+        
+        img_here = tuple([self.curr_czi, channel, self.curr_img])
+        img_id = db.get_img_id(img_here)
+        
+        coords_in_img = db.points_by_img(img_id)
+        
+        czi_here = asczi.CziFile(str(self.czi_path))
+        czi_part, _ = czi_here.read_image()
+        imgarr_all = czi_part[0, 0, :, channel, 0, :, ]
+        
+        img_list = []
+        
+        for t in range(time):
+            img = imgarr_all[t]
+            img_list.append(img)
+        
+        coords_img = read_areas.timespan_image(coords_in_img, img_list, radius, img_id, timespan, label)
+        self.detected_coords = coords_img
+        
+        
+    def timespan_czi_gui(self):
+        radius = self.curr_radius
+        time = self.curr_time
+        timespan = self.curr_timespan
+        channel = self.curr_look_channel
+        label = self.class_labels
+        czi_name = self.curr_czi
+        
+        czi_here = asczi.CziFile(str(self.czi_path))
+        czi_part, _ = czi_here.read_image()
+        imgarr_all = czi_part[0, 0, :, channel, 0, :, ]
+        
+        img_list = []
+        
+        for t in range(time):
+            img = imgarr_all[t]
+            img_list.append(img)
+        
+        coords_by_img = []
+        
+        img_id_list = db.img_ids_by_czi(czi_name)
+        
+        for img_id in img_id_list:
+            coords_in_img = db.points_by_img(img_id)
+            coords_by_img.append(coords_in_img)
+        
+        coords_czi = read_areas.timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, label)
+        self.detected_coords = coords_czi
 
 
 
@@ -442,40 +877,46 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
 
+    def start_chosen(self):
+        chosen_func = self.sub_func_list.currentText()
+        if chosen_func == 'czi to coords':
+            self.coords_of_czi_gui()
+            
+        elif chosen_func == 'read_czi':
+            self.czi_read_gui()
+            
+        elif chosen_func == 'save_czi':
+            self.czi_save_gui()
+        
+        elif chosen_func == 'rgb_split':
+            print('now rgb-splitting \n', self.curr_czi)
+            self.rgb_split_gui()
+            
+        
+        elif chosen_func == 'pic_split':
+            print('now pic-splitting \n', self.curr_czi)
+            self.pic_split_gui()
+            
+        
+        # elif chosen_func == 'yolo':
+        #     main.yolo_main(data_path)
+        
+        elif chosen_func == 'coords':
+            print('now searching points \n', self.curr_czi)
+            self.coords_gui()
 
+        elif chosen_func == 'areas of czi':
+            self.timespan_czi_gui()         # only czi
+            
+        elif chosen_func == 'areas of image':
+            self.timespan_image_gui()         # czi amd img
+        
+        elif chosen_func == 'single area':
+            self.timespan_area_gui()         # needs new coords
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+        elif chosen_func == 'points by type':
+            label = self.class_labels
+            db.points_by_type(label)         # needs new coords
 
 
     def chosen_func(self):
