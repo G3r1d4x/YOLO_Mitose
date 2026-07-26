@@ -4,7 +4,7 @@ import aicspylibczi as asczi
 import matplotlib.pyplot as plt
 import os
 from PIL import Image
-
+import mysql.connector
 
 def half_size(image_arr):           # to display faster
     
@@ -45,56 +45,130 @@ def display_channels(czi_name, data_path):          # path to /czi_data
         plt.imshow(img, cmap='gray')
         plt.title(czi_name + ' / channel ' + str(n+1))
         plt.axis('off')
-        plt.show(block=True)
+        plt.show(block=False)
         n+=1
+        
+def czi_read(czi_name, data_path):
+    czi_path = data_path/'czi_data'/str(czi_name)
+    czi_here = asczi.CziFile(str(czi_path))
+    num_channels = czi_here.get_dims_shape()[0]['C'][1]
+    time_here = czi_here.get_dims_shape()[0]['T'][1]
+    czi_part, _ = czi_here.read_image()
+    
+    import programs.databases.database as db
+    
+    czi_id = db.get_czis_id(czi_name)
 
-def czisave(czi_name, path):
-    while True:        
-        data_path = path/'data/czi_data'            # appends path itself
-        czi_path = data_path/str(czi_name)
-        save_path = path/'data/pics_data'/czi_name
-        
-    while True:
-        try:
-            os.mkdir(save_path)
-        except FileExistsError:
-            print(str(czi_name) + ' saved')
-            if input('needs change (0 = no) ? ') == str(0):
-                break
-            
-        czi_here = asczi.CziFile(str(czi_path))
-        num_channels = czi_here.get_dims_shape()[0]['C'][1]
-        time = czi_here.get_dims_shape()[0]['T'][1]
-        czi_part, _ = czi_here.read_image()
-        
-        import programs.databases.database as db
-        
-        czi_id = db.get_czis_id(czi_name)
-        
-        for c in range(num_channels):
-            while True:
-                channel_imgarr_all = czi_part[0, 0, :, c, 0, :, ]  # correct (69, 1557, 2290)
-                channel = c+1
-                channel_name = '/channel_' + str(channel)
-                channel_path = str(save_path) + channel_name
+    for c in range(num_channels):
+        channel = c+1
+        print('channel : ', channel)
+        while True:
+            for t in range(time_here):
                 try:
-                    os.mkdir(channel_path)
-                except FileExistsError: 
-                    print(str(channel_name) + ' is saved')
-                    if input('needs change (0 = no) ? ') == str(0):
-                        break
-                
-                for t in range(time):
-                    img = Image.fromarray(channel_imgarr_all[t]*100)
-                    img_name = ('pic_'+str(int(t+1)).zfill(2))
-                    save_name = ('/' + img_name + '.png')
-                    img.save(str(channel_path) +  save_name)
-                    db.new_img(img_name, channel, czi_name)
+                    print('t : ', t+1)
+                    img_name = ('pic_'+str(int(t+1)).zfill(4))
+                    db.new_img(img_name, channel, czi_name, czi_id)
                     img_here = tuple([czi_name, channel, img_name])
                     img_id = db.get_img_id(img_here)
-                    db.set_img_czi(img_id, czi_id)
+                    print('saved ', img_name)
+                except mysql.connector.errors.IntegrityError:
+                    print('aready saved ', img_name)
+            break
+
+def czisave_gui(czi_name, data_path):
+    while True:        
+        czi_path = data_path/str(czi_name)
+        save_path = data_path/'pics_data'/czi_name
+        
+        while True:
+            try:
+                os.mkdir(save_path)
+            except FileExistsError:
+                print(str(czi_name) + ' is saved')
+                
+            czi_here = asczi.CziFile(str(czi_path))
+            num_channels = czi_here.get_dims_shape()[0]['C'][1]
+            time = czi_here.get_dims_shape()[0]['T'][1]
+            czi_part, _ = czi_here.read_image()
+            
+            import programs.databases.database as db
+            
+            czi_id = db.get_czis_id(czi_name)
+            
+            for c in range(num_channels):
+                while True:
+                    channel_imgarr_all = czi_part[0, 0, :, c, 0, :, ]  # correct (69, 1557, 2290)
+                    channel = c+1
+                    channel_name = '/channel_' + str(channel)
+                    channel_path = str(save_path) + channel_name
+                    try:
+                        os.mkdir(channel_path)
+                    except FileExistsError: 
+                        print(str(channel_name) + ' is saved')
                     
+                    for t in range(time):
+                        img = Image.fromarray(channel_imgarr_all[t]*100)
+                        img_name = ('pic_'+str(int(t+1)).zfill(4))
+                        save_name = ('/' + img_name + '.png')
+                        img.save(str(channel_path) +  save_name)
+                        db.new_img(img_name, channel, czi_name)
+                        img_here = tuple([czi_name, channel, img_name])
+                        img_id = db.get_img_id(img_here)
+                        db.set_img_czi(img_id, czi_id)
+                        print('saved ', img_name)
+                    break
+ 
+
+
+
+def czisave(czi_name, data_path):
+    while True:        
+        czi_path = data_path/str(czi_name)
+        save_path = data_path/'pics_data'/czi_name
+        
+        while True:
+            try:
+                os.mkdir(save_path)
+            except FileExistsError:
+                print(str(czi_name) + ' saved')
+                if input('needs change (0 = no) ? ') == str(0):
+                    break
+                
+            czi_here = asczi.CziFile(str(czi_path))
+            num_channels = czi_here.get_dims_shape()[0]['C'][1]
+            time = czi_here.get_dims_shape()[0]['T'][1]
+            czi_part, _ = czi_here.read_image()
+            
+            import programs.databases.database as db
+            
+            czi_id = db.get_czis_id(czi_name)
+            
+            for c in range(num_channels):
+                while True:
+                    channel_imgarr_all = czi_part[0, 0, :, c, 0, :, ]  # correct (69, 1557, 2290)
+                    channel = c+1
+                    channel_name = '/channel_' + str(channel)
+                    channel_path = str(save_path) + channel_name
+                    try:
+                        os.mkdir(channel_path)
+                    except FileExistsError: 
+                        print(str(channel_name) + ' is saved')
+                        if input('needs change (0 = no) ? ') == str(0):
+                            break
                     
+                    for t in range(time):
+                        img = Image.fromarray(channel_imgarr_all[t]*100)
+                        img_name = ('pic_'+str(int(t+1)).zfill(4))
+                        save_name = ('/' + img_name + '.png')
+                        img.save(str(channel_path) +  save_name)
+                        db.new_img(img_name, channel, czi_name)
+                        img_here = tuple([czi_name, channel, img_name])
+                        img_id = db.get_img_id(img_here)
+                        db.set_img_czi(img_id, czi_id)
+                        print('saved ', img_name)
+                    break
+                        
+                        
             
 
 
@@ -107,7 +181,7 @@ def czisave(czi_name, path):
 # import czifile
 # import numpy as np
 
-# path = Path(__file__).resolve().parent.parent       # path to 'programs/'
+# path = Path(__file__).resolve().parent.parent.parent       # path to 'programs/'
 # os.chdir(path)
 # import programs.databases.database as db
 # import pic_split.pic_split as pic_split
