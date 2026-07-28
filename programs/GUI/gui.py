@@ -50,7 +50,7 @@ class text_console(qcore.QObject):
 
 #%% test for choosing czi
 
-base = ['Full function', 'Reference czi', 'Look at images']
+base = ['', 'Full function', 'Reference czi', 'Look at images']
 
 read_funcs = ['czi to coords', 'save_czi', 'read_czi', 'rgb_split', 'pic_split', 'coords'] 
 
@@ -63,21 +63,21 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         # self.butt_check = False
         self.curr_func = 'Full function'
         self.curr_czi = None
-        self.curr_read_channel = None
-        self.curr_look_channel = None
+        self.curr_read_channel = 2
+        self.curr_look_channel = 1
         self.curr_img = None
         self.curr_img_id = None
         self.curr_tile = None
         self.tile_name_list = None
         self.curr_coords = None
         self.curr_confi = 51
-        self.radius_now = None
+        self.radius_now = 2
         self.time_now = None
-        self.timespan_now = None
+        self.timespan_now = 3
         self.filename = None
         self.class_labels = 'all'
         self.modelname = 'model61.pt'
-        
+
         # set values
         
 
@@ -320,6 +320,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_confi.setText('51')
         self.curr_radius.setText('3')
         self.curr_timespan.setText('3')
+        self.modelname_display = 'model61.pt'
 
         # final layout
 
@@ -343,11 +344,17 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         if chosen_func == '':
             self.chosen_func()              # return to start, no choosing below
             
-        elif chosen_func == 'Read a czi':
+        elif chosen_func == 'Reference czi':
             self.sub_func_list.addItems(read_funcs)
 
         elif chosen_func == 'Look at images':
             self.sub_func_list.addItems(look_funcs)
+            
+        elif chosen_func == 'Full function':
+            self.browse_czi()
+            self.sub_func_list.addItem('Full function')
+            
+            
 
 
     def select_data(self, chosen_data):
@@ -685,34 +692,14 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.console.moveCursor(qgui.QTextCursor.End)
         self.console.insertPlainText(text)
 
-    def closeEvent(self, event):
-
+    # def closeEvent(self, event):
         # print('closing')
-        event.accept()
+        # event.accept()
 
-
-    def chosen_func(self):
-        # print('has been chosen')
-        func_outside()
-        
 
 # def func_outside():
 #     print('this is from outside')
     
-
-# app = qwid.QApplication(sys.argv)
-
-# window = MainWindow(base)
-
-# # need this order
-# window.show()
-# app.exec()
-
-
-
-
-
-
 
 
 
@@ -780,9 +767,9 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         class_labels = self.class_labels
         radius = self.curr_radius
         timespan = self.curr_timespan
-        chosen_func = self.display_labels
+        func_here = self.display_labels
         
-        main.czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan, chosen_func)
+        main.czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan, func_here)
 
 
 
@@ -872,6 +859,24 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
 
+    def full_func_gui(self):
+        radius = self.curr_radius
+        timespan = self.curr_timespan
+        czi_name = self.curr_czi
+        read_channel = self.curr_read_channel
+        look_channel = self.curr_look_channel
+        confi = int(self.curr_confi.text())
+        modelname = str(self.modelname_display)
+        train_name = 'yolo_models/' + modelname
+        train_path = data_path/train_name
+        model = YOLO(train_path)
+        class_labels = self.class_labels
+        radius = self.curr_radius
+        timespan = self.curr_timespan
+        func_here = self.display_labels
+ 
+        main.czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan, func_here)
+
 
 
 
@@ -891,16 +896,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         elif chosen_func == 'rgb_split':
             print('now rgb-splitting \n', self.curr_czi)
             self.rgb_split_gui()
-            
-        
+                
         elif chosen_func == 'pic_split':
             print('now pic-splitting \n', self.curr_czi)
             self.pic_split_gui()
-            
-        
-        # elif chosen_func == 'yolo':
-        #     main.yolo_main(data_path)
-        
+   
         elif chosen_func == 'coords':
             print('now searching points \n', self.curr_czi)
             self.coords_gui()
@@ -919,14 +919,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             db.points_by_type(label)         # needs new coords
 
 
-    def chosen_func(self):
-        # print('has been chosen')
-        func_outside()
+        elif chosen_func == 'Full function':
+            self.full_func_gui()
         
 
-def func_outside():
-    print('this is from outside')
-    
 
 app = qwid.QApplication(sys.argv)
 
