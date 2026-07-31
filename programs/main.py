@@ -8,6 +8,9 @@ import sys
 import mysql.connector
 import sqlite3
 from PIL import Image
+import cv2
+import numpy as np
+import csv
 
 # create directories
 
@@ -22,7 +25,7 @@ import programs.databases.database as db
 import programs.read_czi.czi_read as czi_read
 import programs.rgb_split.rgb_split as rgb_split
 import programs.pic_split.pic_split as pic_split
-import programs.yolo.yolo as yolo
+# import programs.yolo.yolo as yolo
 import programs.coords.coords as coords
 import programs.read_areas.read_areas as read_areas
 
@@ -39,6 +42,24 @@ class_labels = 'all'
 radius = 3
 timespan = 3
 chosen_area = 'czi'
+
+def build_direc(save_path):
+    while True:
+        try:
+            os.mkdir(str(save_path).rsplit('/',1)[0].rsplit('/',1)[0])  # save_path-2
+        except FileExistsError:
+            try:
+                os.mkdir(str(save_path).rsplit('/',1)[0])  # save_path-1
+            except FileExistsError:
+                try:
+                    os.mkdir(str(save_path))
+                    break
+                except FileExistsError:
+                    # print('\n directory' , str(save_path).rsplit('/', 1)[1], 'exists')
+                    # return('1')
+                    break
+
+
 
 
 #%% czi part
@@ -89,7 +110,7 @@ def rgb_split_main(data_path):
         channel = int(input('Which channel? '))
         take_path = data_path/('pics_data/' + czi_name + '/channel_' + str(channel))              # takes everything, needs specific img/czi
         save_path = data_path/('rgb_data/' + czi_name + '/channel_' + str(channel))      # add mkdir
-        exist = yolo.build_direc(save_path)
+        exist = build_direc(save_path)
         if int(exist) == 1:
             print('Need to overwrite tiles?')
             check = input('If no, press 0 : ')
@@ -108,7 +129,7 @@ def pic_split_main(data_path):
         channel = int(input('Which channel? '))
         take_path = data_path/('rgb_data/' + czi_name + '/channel_' + str(channel))              # takes everything, needs specific img/czi
         save_path = data_path/('split_data/' + czi_name + '/channel_' + str(channel))      # add mkdir
-        exist = yolo.build_direc(save_path)
+        exist = build_direc(save_path)
         if int(exist) == 1:
             print('Need to overwrite tiles?')
             check = input('If no, press 0 : ')
@@ -122,31 +143,31 @@ def pic_split_main(data_path):
 
 #%% YOLO
 
-def yolo_main(data_path):
-    while True:
-        czi_name = db.choose_czi()
-        channel = 2
-        take_path = data_path/('split_data/' + czi_name + '/channel_' + str(channel))              # takes everything, needs specific img/czi
-        save_path = data_path/('yolo_data/' + czi_name + '/channel_' + str(channel))      # add mkdir
-        exist = yolo.build_direc(save_path)
-        if int(exist) == 1:
-            print('Need to overwrite tiles?')
-            check = input('If no, press 0 : ')
-            if check == '0':
-                break       # to leave before second
-        listed_pics = sorted(os.listdir(take_path))
+# def yolo_main(data_path):
+#     while True:
+#         czi_name = db.choose_czi()
+#         channel = 2
+#         take_path = data_path/('split_data/' + czi_name + '/channel_' + str(channel))              # takes everything, needs specific img/czi
+#         save_path = data_path/('yolo_data/' + czi_name + '/channel_' + str(channel))      # add mkdir
+#         exist = build_direc(save_path)
+#         if int(exist) == 1:
+#             print('Need to overwrite tiles?')
+#             check = input('If no, press 0 : ')
+#             if check == '0':
+#                 break       # to leave before second
+#         listed_pics = sorted(os.listdir(take_path))
         
-        # mby use other train
-        train61 = path/'programs/yolo/yolomodelle/train61/weights/last.pt'    # .pt == pretrained
-        model = YOLO(train61)
-        class_labels = ['mitosis', 'apoptosis']
+#         # mby use other train
+#         train61 = path/'programs/yolo/yolomodelle/train61/weights/last.pt'    # .pt == pretrained
+#         model = YOLO(train61)
+#         class_labels = ['mitosis', 'apoptosis']
 
-        for pic in listed_pics:     # each pic needs an os.mkdir
-            pic_take = take_path/pic
-            pic_save = save_path/pic
-            yolo.draw_boxes(pic_take, pic_save, model, class_labels)
+#         for pic in listed_pics:     # each pic needs an os.mkdir
+#             pic_take = take_path/pic
+#             pic_save = save_path/pic
+#             yolo.draw_boxes(pic_take, pic_save, model, class_labels)
         
-        break
+#         break
 
 
 
@@ -160,7 +181,7 @@ def coords_main(data_path):
         channel = 2
         take_path = data_path/('split_data/' + czi_name + '/channel_' + str(channel))              # takes everything, needs specific img/czi
         save_path = data_path/('marked_data/' + czi_name + '/channel_' + str(channel))      # add mkdir
-        exist = yolo.build_direc(save_path)
+        exist = build_direc(save_path)
         if int(exist) == 1:
             print('Need to overwrite tiles?')
             check = input('If no, press 0 : ')
@@ -388,7 +409,7 @@ def area_means(coords_by_img):
     # save the areas
 
 
-train61 = data_path/'yolo_data/yolomodels/train39/weights/best.pt'    # .pt == pretrained
+train61 = data_path/'yolo_models/model61.pt'    # .pt == pretrained
 # later choosable
 model = YOLO(train61)
 class_labels = 'all'
@@ -504,7 +525,7 @@ def rgb_split_gui(data_path, czi_name, channel):
     while True:
         take_path = data_path/('pics_data/' + czi_name + '/channel_' + str(channel))              # takes everything, needs specific img/czi
         save_path = data_path/('rgb_data/' + czi_name + '/channel_' + str(channel))      # add mkdir
-        yolo.build_direc(save_path)
+        build_direc(save_path)
         rgb_split.rgbsplitsave(take_path, save_path)     # happens if it doesnt exist
         break
 
@@ -512,29 +533,29 @@ def pic_split_gui(data_path, czi_name, channel):
     while True:
         take_path = data_path/('rgb_data/' + czi_name + '/channel_' + str(channel))              # takes everything, needs specific img/czi
         save_path = data_path/('split_data/' + czi_name + '/channel_' + str(channel))      # add mkdir
-        yolo.build_direc(save_path)
+        build_direc(save_path)
         pic_split.split_directory(take_path, save_path, channel, czi_name)
         break
 
-def yolo_main_gui(data_path, czi_name, channel, model, class_labels):
-    while True:
-        take_path = data_path/('split_data/' + czi_name + '/channel_' + str(channel))              # takes everything, needs specific img/czi
-        save_path = data_path/('yolo_data/' + czi_name + '/channel_' + str(channel))      # add mkdir
-        yolo.build_direc(save_path)
-        listed_pics = sorted(os.listdir(take_path))
+# def yolo_main_gui(data_path, czi_name, channel, model, class_labels):
+#     while True:
+#         take_path = data_path/('split_data/' + czi_name + '/channel_' + str(channel))              # takes everything, needs specific img/czi
+#         save_path = data_path/('yolo_data/' + czi_name + '/channel_' + str(channel))      # add mkdir
+#         build_direc(save_path)
+#         listed_pics = sorted(os.listdir(take_path))
 
-        for pic in listed_pics:     # each pic needs an os.mkdir
-            pic_take = take_path/pic
-            pic_save = save_path/pic
-            yolo.draw_boxes(pic_take, pic_save, model, class_labels)
-        break
+#         for pic in listed_pics:     # each pic needs an os.mkdir
+#             pic_take = take_path/pic
+#             pic_save = save_path/pic
+#             yolo.draw_boxes(pic_take, pic_save, model, class_labels)
+#         break
 
 
 def coords_main_gui(data_path, czi_name, channel):
     while True:
         take_path = data_path/('split_data/' + czi_name + '/channel_' + str(channel))              # takes everything, needs specific img/czi
         save_path = data_path/('marked_data/' + czi_name + '/channel_' + str(channel))      # add mkdir
-        yolo.build_direc(save_path)
+        build_direc(save_path)
         listed_pics = sorted(os.listdir(take_path))
 
 
@@ -750,14 +771,24 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     splitted_img_list = []
     
     for t in range(len(rgb_list)):
-        img = rgb_list[t]
-        img_id = img_id_list[t]
-    
-        splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, read_channel, img_id) # , img_id
-    
-        # db.set_img_czi(img_id, czi_id)
-        splitted_img_list.append([splitted, img_id])       # splitted = all_splitted of img
+        try:
+            img = rgb_list[t]
+            img_id = img_id_list[t]
         
+            splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, read_channel, img_id) # , img_id
+        
+            # db.set_img_czi(img_id, czi_id)
+            splitted_img_list.append([splitted, img_id])       # splitted = all_splitted of img
+        except mysql.connector.errors.IntegrityError:
+            # print('already splitted')
+            # or load from db
+            img = rgb_list[t]
+            img_id = img_id_list[t]
+            splitted, tile_coords_all = pic_split.create_image_exist(img, img_id, read_channel)
+            tile_names = db.get_tiles_from_image(img_id)
+            splitted_img_list.append([splitted, img_id])
+            # tile_coords_all = db.get_tile_coords(img_id)
+    
     # state: tiles in rgb
     
     tile_basics = []
@@ -787,6 +818,12 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
             if img[c][0] in range(img[c-1][0]-50,img[c-1][0]+50) and img[c][1] in range(img[c-1][1]-50,img[c-1][1]+50):
                 del(img[c])
     
+    
+    coords_of_all = []
+    
+    for coordlist in coords_by_img:
+        for c in coordlist:
+            	coords_of_all.append(c)
     # other channel
 
     czi_path = data_path/'czi_data'/str(czi_name)
@@ -795,12 +832,26 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
 
     # get in csv
 
-    areae = read_areas.area_fulltime_czi(coords_by_img, img_list, radius)
+    timeseries = read_areas.area_fulltime_czi(coords_by_img, img_list, radius)
 
+    csv_name = str('timeseries_' + czi_name[:-4] + '.csv')
+    # np.savetxt(csv_name, timeseries, delimiter=';', fmt='%.2f')
+    
+    # for german | . to , | , to ;
+    with open(csv_name, 'w', newline = '', encoding = 'utf-8-sig') as w:
+        writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
+        for coord, row in zip(coords_of_all, timeseries):
+            point_coord = " ".join(str(int(c)) for c in coord)
+            german_row = [f'{x:.2f}'.replace('.', ',') for x in row]
+            writer.writerow([point_coord] + german_row)
+    
 
+    
+    
+    print('saved ', csv_name)
 
     db.all_db_csv()
-
+    return(timeseries)
 
 
 
