@@ -1,0 +1,65 @@
+# the docker.yaml for czi_ukj
+# https://www.geeksforgeeks.org/devops/docker-compose-yaml-explained-a-deep-dive-into-configuration/
+# https://linuxize.com/post/docker-compose/
+# https://docs.docker.com/engine/install/linux-postinstall/
+
+# version: '3.9'
+
+services: # individual containers for parts
+
+  mysql: 
+    image: mysql:8.4
+    restart: unless-stopped
+
+    environment: 
+      MYSQL_ROOT_PASSWORD: wordpass
+      MYSQL_DATABASE: czi_imgs_tiles
+      MYSQL_USER: local_user
+      MYSQL_PASSWORD: wordpass
+
+    ports: 
+      - "3307:3306" #  lists with -
+
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+
+
+  app:
+    build:
+      context: . # build here, same directory # builds everything, .dockerignore file to exclude
+      args:
+        HTTP_PROXY: http://webproxy.krz.uni-jena.de:80
+        HTTPS_PROXY: http://webproxy.krz.uni-jena.de:80
+    container_name: yolo_mitosis_dock # still used name
+
+    depends_on:
+      - mysql
+      
+    working_dir: /YOLO_Mitosis
+
+    volumes: # data shared outside/around container
+      - .:/YOLO_Mitosis
+      - /tmp/-X11-unix:/tmp/.X11-unix
+
+    environment:
+      - DISPLAY=${DISPLAY}
+
+    command: python programs/GUI/gui.py # runs automatic
+
+    # networks:
+      # - backend-networks
+
+volumes:
+  mysql-data:
+
+  
+    # networks:
+      # - backend-networks
+
+# dont use tabs, use 2 space '  '
+
+# networks:
+  # backend-network:
+    # driver: bridge
+
