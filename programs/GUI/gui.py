@@ -873,9 +873,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         class_labels = self.class_labels
         radius = self.curr_radius
         timespan = self.curr_timespan
-        func_here = self.display_labels
  
-        main.czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan, func_here)
+        main.czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan)
 
 
 
