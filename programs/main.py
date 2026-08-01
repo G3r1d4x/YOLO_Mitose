@@ -745,7 +745,7 @@ def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, mode
 
 
 
-def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan, czi_img_area):
+def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan):
     
     czi_path = data_path/'czi_data'/str(czi_name)
     czi_here = asczi.CziFile(str(czi_path))
