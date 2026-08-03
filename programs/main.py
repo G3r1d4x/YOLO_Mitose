@@ -221,7 +221,7 @@ def list_imgs(tiem, imgarr_all, czi_name, czi_id, channel):
             img_list.append(img)
             img_id_list.append(img_id)
     
-    return(img_list, img_id_list)
+    return(list(img_list), list(img_id_list))
 
 
 def czi_to_tiles(czi_name, data_path):
@@ -518,8 +518,9 @@ def full_process(data_path, model, class_labels):
 
 
 def czi_read_gui(data_path, czi_name):
+    czi_read.czi_read(czi_name, data_path)     # erste czi auslesen
     db.new_czi(czi_name)
-    czi_read.cziread(czi_name, path)     # erste czi auslesen
+    
 
 def rgb_split_gui(data_path, czi_name, channel):
     while True:
@@ -745,7 +746,7 @@ def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, mode
 
 
 
-def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan, czi_img_area):
+def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan):
     
     czi_path = data_path/'czi_data'/str(czi_name)
     czi_here = asczi.CziFile(str(czi_path))
@@ -759,7 +760,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     
     tiem = czi_here.get_dims_shape()[0]['T'][1]
     czi_part, _ = czi_here.read_image()
-    imgarr_all = czi_part[0, 0, :, (read_channel-1), 0, :, ]  # correct (69, 1557, 2290)
+    imgarr_all = list(czi_part[0, 0, :, (read_channel-1), 0, :, ])  # correct (69, 1557, 2290)
     czi_id = db.get_czis_id(czi_name)
     
     img_list, img_id_list = list_imgs(tiem, imgarr_all, czi_name, czi_id, read_channel)
@@ -824,15 +825,16 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     for coordlist in coords_by_img:
         for c in coordlist:
             	coords_of_all.append(c)
+    
     # other channel
 
-    czi_path = data_path/'czi_data'/str(czi_name)
+    # czi_path_look = data_path/'czi_data'/str(czi_name)
 
-    imgarr_all = czi_part[0, 0, :, look_channel, 0, :, ]  # correct (69, 1557, 2290)
+    # imgarr_all_look = czi_part[0, 0, :, look_channel, 0, :, ]  # correct (69, 1557, 2290)
 
     # get in csv
 
-    timeseries = read_areas.area_fulltime_czi(coords_by_img, img_list, radius)
+    timeseries = read_areas.area_fulltime_czi(coords_by_img, img_list, radius, img_id_list, czi_name)
 
     csv_name = str('timeseries_' + czi_name[:-4] + '.csv')
     # np.savetxt(csv_name, timeseries, delimiter=';', fmt='%.2f')
@@ -844,9 +846,6 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
             point_coord = " ".join(str(int(c)) for c in coord)
             german_row = [f'{x:.2f}'.replace('.', ',') for x in row]
             writer.writerow([point_coord] + german_row)
-    
-
-    
     
     print('saved ', csv_name)
 
