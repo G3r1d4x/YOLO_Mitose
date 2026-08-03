@@ -1,6 +1,7 @@
 import mysql.connector
 import time
 import csv
+import atexit
 
 x = 0
 while True:
@@ -12,30 +13,32 @@ while True:
             database="czi_imgs_tiles",
             autocommit=False,
             connection_timeout=10,      # autokills after 10s no progress
-            use_pure=True
-        )
+            use_pure=True)
+        
         break
     except Exception:
         x += 1
         time.sleep(5)
-        print("\033[A", end="\r")
-        print("\033[K", end="\r")
-        print('Loading ' + x*'#', end="")
+
+        print('Loading ' + x*'#', end="\r")
         if x == 45:
             break
     # except mysql.connector.Error as e:
     #     print(e)
+    
 cur = conn.cursor(buffered = True)
-
+atexit.register(lambda: (cur.close(), conn.close()))
 
 
 def drop_table(table_name):
     cur.execute(f"DROP TABLE IF EXISTS {table_name}")
     conn.commit()
+    return
     
 def reset_tables():
-    for table_name in ['points', 'tiles', 'images', 'czis']:
+    for table_name in ['points', 'tiles', 'images', 'czis', 'timeseries']:
         drop_table(table_name)
+    return
 
 def all_db_csv():
     czi_csv()
@@ -127,7 +130,11 @@ def new_img(img_name, channel, czi_name, czi_id):
     """)
     conn.commit()   # UNIQUE (img_name, channel, czi_name),
     try:
-        cur.execute("INSERT INTO images (img_name, channel, czi_name, czi_id) VALUES (%s, %s, %s, %s)", (str(img_name), int(channel), str(czi_name), str(czi_id)))
+        cur.execute("""INSERT INTO images (img_name, 
+                    channel, 
+                    czi_name, 
+                    czi_id) 
+                    VALUES (%s, %s, %s, %s)""", (str(img_name), int(channel), str(czi_name), str(czi_id)))
         conn.commit()
     except mysql.connector.errors.DatabaseError:
         return
@@ -281,7 +288,12 @@ def new_tile(tile_name, x0, y0, channel, img_id):
     )
     """)
     conn.commit()
-    cur.execute("INSERT INTO tiles (tile_name, x0, y0, channel, img_id) VALUES (%s, %s, %s, %s, %s)", (str(tile_name), x0, y0, channel, img_id))
+    cur.execute("""INSERT INTO tiles (tile_name, 
+                x0, 
+                y0, 
+                channel, 
+                img_id) 
+                VALUES (%s, %s, %s, %s, %s)""", (str(tile_name), x0, y0, channel, img_id))
     conn.commit()
     return cur.lastrowid
 
@@ -416,7 +428,11 @@ def new_point(img_id, coords, point_type):          # tupel from get_coords()
     )
     """)
     conn.commit()                  # UNIQUE (xp, yp, img_id),
-    cur.execute("INSERT INTO points (xp, yp, img_id, point_type) VALUES (%s, %s, %s, %s)", (xp, yp, img_id, point_type))
+    cur.execute("""INSERT INTO points (xp, 
+                yp, 
+                img_id, 
+                point_type) 
+                VALUES (%s, %s, %s, %s)""", (xp, yp, img_id, point_type))
     conn.commit()
     return cur.lastrowid
 
@@ -525,3 +541,110 @@ def points_csv():
 # number from img
 
 # maybe in 05_coords
+
+
+#%% for timeseries
+
+def new_timeseries(img_id, coords, series, czi_name):
+    xp = coords[0]
+    yp = coords[1]
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS timeseries (
+        series_id INT AUTO_INCREMENT PRIMARY KEY,
+        czi_name VARCHAR(255), 
+        img_id INT,
+        xp INT,
+        yp INT,
+        series JSON,
+        FOREIGN KEY (img_id) REFERENCES images(img_id))""")
+    conn.commit()                  # UNIQUE (xp, yp, img_id),
+    cur.execute("""INSERT INTO timeseries (xp, 
+                yp, 
+                img_id, 
+                series, 
+                czi_name) 
+                VALUES (%s, %s, %s, %s, %s)""", (xp, yp, img_id, series, czi_name))
+    conn.commit()
+    return cur.lastrowid
+
+
+def series_from_czi(czi_name):
+    query = """
+        SELECT series
+        FROM timeseries
+        WHERE czi_name= %s;
+    """
+    cur.execute(query, (czi_name, ))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    conn.commit()
+    return rows
+
+
+def series_from_here(coord, img_id):
+    query = """
+        SELECT s.series
+        FROM timeseries s
+        JOIN images i ON s.img_id = i.img_id
+        WHERE s.xp = %s AND s.yp = %s AND s.img_id = %s;
+    """
+    cur.execute(query, (int(coord[0]), int(coord[1]), int(img_id)))
+    result = cur.fetchall()
+    conn.commit()
+    return result
+
+
+def look_series_list():
+    cur.execute("SELECT * FROM timeseries")
+    conn.commit()
+    result = cur.fetchall()
+    for row in result:
+        print('id, czi, img_id, x, y, series')
+        print(row)
+        
+def return_series_list():
+    cur.execute("SELECT * FROM timeseries")
+    result = cur.fetchall()
+    return(result)
+    conn.commit()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

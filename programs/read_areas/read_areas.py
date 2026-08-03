@@ -1,5 +1,6 @@
 import numpy as np
 import programs.databases.database as db
+import json
 
 
 #%% functions
@@ -57,7 +58,7 @@ def timespan_area(coords, img_list, radius, img_id, timespan):       # fo specif
         # print(t)
 
         area_in_t = read_area(coords, radius, img_list[t])
-        area_in_time.append(np.mean(list(area_in_t)))
+        area_in_time.append(float(np.mean(list(area_in_t))))
         # time_here += 1
             
     return(area_in_time)
@@ -161,31 +162,39 @@ def area_detecting_gui(coords_by_img, img_list, img_id_list, label, radius, time
 
 # other options to load
 
-def timeseries_of_coord(coord, img_list, radius):
+def timeseries_of_coord(coord, img_list, radius, img_id, czi_name):
+    new_c = []
+    for n in coord:
+        new_c.append(int(n))
     area_in_fulltime = []
     for t in range(len(img_list)):
-        area_in_time = read_area(coord, radius, img_list[t])
+        area_in_time = read_area(new_c, radius, img_list[t])
         area_to_add = np.mean(area_in_time)
-        area_in_fulltime.append([coord, area_to_add])
+        area_in_fulltime.append(float(area_to_add))
+    area_in_full_json = json.dumps(area_in_fulltime)
+    db.new_timeseries(img_id, new_c, area_in_full_json, czi_name)
     return(area_in_fulltime)
 
 
-def area_fulltime_czi(coords_by_img, img_list, radius):
+def area_fulltime_czi(coords_by_img, img_list, radius, img_id_list, czi_name):
     all_timeseries = []
-    for coords in coords_by_img:
-        for c in coords:
-            area_in_fulltime = timeseries_of_coord(c, img_list, radius)
+    for i in range(len(coords_by_img)):
+        img_id = img_id_list[i]
+        coordis = coords_by_img[i]
+        for c in coordis:
+            c = list(c)
+            area_in_fulltime = timeseries_of_coord(c, img_list, radius, img_id, czi_name)
             all_timeseries.append(area_in_fulltime)
-    
+    return(all_timeseries)
 
 
 def area_fulltime_img(coords_by_img, img_list, radius, img_id):
     all_timeseries = []
-    for coords in coords_by_img:
-        for c in coords:
-            area_in_fulltime = timeseries_of_coord(c, img_list, radius)
+    for coordis in coords_by_img:
+        for c in coordis:
+            area_in_fulltime = timeseries_of_coord(c, img_list, radius, img_id)
             all_timeseries.append(area_in_fulltime)
-
+    return(all_timeseries)
 
 
 
