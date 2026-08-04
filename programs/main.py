@@ -732,6 +732,8 @@ def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, mode
     print('now searching in channel', look_channel)
     imgarr_all = czi_part[0, 0, :, look_channel, 0, :, ]  # correct (69, 1557, 2290)    
         
+    radius = int (radius)
+    
     if czi_img_area == 'czi':
         areae = read_areas.timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, class_labels)
 
@@ -834,6 +836,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
 
     # get in csv
 
+    radius = int(radius)
     timeseries = read_areas.area_fulltime_czi(coords_by_img, img_list, radius, img_id_list, czi_name)
 
     csv_name = str('timeseries_' + czi_name[:-4] + '.csv')
