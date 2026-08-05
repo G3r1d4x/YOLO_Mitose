@@ -5,10 +5,10 @@ import json
 
 #%% functions
 
-def read_area(coords, radius, img):     # coords = [x, y] ; use img as variable img_list[t]
+def read_area(coordis, radius, img):     # coords = [x, y] ; use img as variable img_list[t]
     y , x = np.ogrid[-radius:radius, -radius:radius]    # circle mask to overlay
     mask = x**2 + y**2 <= radius**2
-    cx, cy = int(coords[0]), int(coords[1])
+    cx, cy = int(coordis[0]), int(coordis[1])
     cymin = cy-radius
     cymax = cy+radius
     cxmin = cx-radius
@@ -47,7 +47,7 @@ def read_area(coords, radius, img):     # coords = [x, y] ; use img as variable 
             break
         
 
-def timespan_area(coords, img_list, radius, img_id, timespan):       # fo specific occurence
+def timespan_area(coordis, img_list, radius, img_id, timespan):       # fo specific occurence
     area_in_time = []
     timediff = int(timespan/2)
     # time_here = 0
@@ -55,9 +55,8 @@ def timespan_area(coords, img_list, radius, img_id, timespan):       # fo specif
     for t in range(img_id-timediff, img_id+timediff+1):         # +1 to get 2 over t, python is weird
         # if t >= len(img_list):
         #     break
-        # print(t)
 
-        area_in_t = read_area(coords, radius, img_list[t])
+        area_in_t = read_area(coordis, radius, img_list[t])
         area_in_time.append(float(np.mean(list(area_in_t))))
         # time_here += 1
             
@@ -71,8 +70,8 @@ def timespan_image(coords_by_img, img_list, radius, img_id, timespan, label):   
     
 
     # if label == 'all':
-    for coords in coords_by_img:
-        for c in coords:
+    for coordis in coords_by_img:
+        for c in coordis:
             try:
                 area_in_t = timespan_area(c, img_list, radius, img_id, timespan)
                 print('area in', img_id, c, ':', area_in_t)
