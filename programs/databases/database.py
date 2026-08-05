@@ -36,7 +36,7 @@ def drop_table(table_name):
     return
     
 def reset_tables():
-    for table_name in ['points', 'tiles', 'images', 'czis', 'timeseries']:
+    for table_name in ['timeseries', 'points', 'tiles', 'images', 'czis']:
         drop_table(table_name)
     return
 
@@ -390,7 +390,7 @@ def get_tile_id_from_img_part(img_id, x0, y0):
 
 # combined functions
 # all tile coords of img
-def get_coords_from_image(img_id):
+def get_tile_coords_from_image(img_id):
     img_tile_list = get_tiles_from_image(img_id)       # needs img_id
     tile_coords_list = []
     for tile in img_tile_list:
@@ -465,8 +465,9 @@ def coords_from_image(img_id):
     cur.execute(query, (img_id,))
     rows = list(cur.fetchall())         # list of tupels
     rows.sort()                     # sorts by x
+    rows_once = list(dict.fromkeys(rows))
     conn.commit()
-    return rows
+    return rows_once
     
     
 def look_img_points(img_id):
@@ -572,14 +573,25 @@ def series_from_czi(czi_name):
     query = """
         SELECT series
         FROM timeseries
-        WHERE czi_name= %s;
+        WHERE czi_name = %s;
     """
     cur.execute(query, (czi_name, ))
-    rows = list(cur.fetchall())         # list of tupels
-    rows.sort()                     # sorts by x
+    rows = list(cur.fetchall())     
+    rows.sort()                     
     conn.commit()
     return rows
 
+def series_from_img(img_id):
+    query = """
+        SELECT series
+        FROM timeseries
+        WHERE img_id = %s;
+    """
+    cur.execute(query, (img_id, ))
+    rows = list(cur.fetchall())      
+    rows.sort()                     
+    conn.commit()
+    return rows
 
 def series_from_here(coord, img_id):
     query = """
