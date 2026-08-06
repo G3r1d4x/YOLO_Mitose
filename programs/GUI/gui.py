@@ -77,7 +77,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.time_now = None
         self.timespan_now = 3
         self.filename = None
-        self.class_labels = 'all'
+        self.class_labels = ['apoptosis', 'mitosis']
         self.modelname = 'model61.pt'
 
         # set values
@@ -441,7 +441,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         for row in img_list:
             self.img_name_list.append(row[0])
         self.func_img_list.clear()
-        # self.func_img_list.addItem('')
+        self.func_tile_list.clear()
+        self.func_point_list.clear()
         self.func_img_list.addItems(self.img_name_list)
         self.func_img_list.activated.connect(self.load_curr_img)
         
@@ -467,8 +468,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.img_id_display.setText(str(self.curr_img_id))
         self.tile_name_list = tile_name_list
         self.tile_name_list = list(dict.fromkeys(self.tile_name_list))
+        self.func_tile_list.clear()
         self.func_tile_list.addItems(self.tile_name_list)
         self.func_tile_list.activated.connect(self.load_curr_tile)
+        
 
     def load_curr_tile(self):    
         self.curr_tile = self.func_tile_list.currentText()
@@ -494,6 +497,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             point_list.append(str(c))
         self.img_id_display.setText(str(self.curr_img_id))
         self.point_list = point_list
+        self.func_point_list.clear()
         self.func_point_list.addItems(self.point_list)
         self.func_point_list.activated.connect(self.load_curr_tile)
         for row in self.point_list:
@@ -506,26 +510,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             print(row)
 
 
-    # def select_coords(self):
-    #     self.img_name_list = []
-    #     self.tile_name_list = []
-    #     self.coords_list = []
-    #     img_list = db.return_imgs_list()
-    #     tile_list = db.return_tiles_list()
-    #     point_list = db.return_points_list()
-    #     for row in img_list:
-    #         self.img_name_list.append(row[1])
-    #     for row in tile_list:
-    #         self.tile_name_list.append(row[3])
-    #     for row in point_list:
-    #         self.coords_list.append([row[2], row[3]])
-    #     self.func_point_list.clear()
-    #     self.func_point_list.addItem('')
-    #     self.func_point_list.addItems(self.coords_list)
-    #     self.curr_point = self.func_point_list.currentData()
-        # return(self.data_name_list, self.img_name_list, self.tile_name_list, self.coords_list)
-
-
 
     def compare_channels(self):
         czi_read.display_channels(self.curr_czi, (data_path/'czi_data/'))
@@ -534,18 +518,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_read_channel = None
         self.compare_channels()
         self.curr_read_channel = self.choose_read_channel.text()   # input
-
-
-
-    
-
-
-
-
-
-
-
-
 
 
 
@@ -767,11 +739,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
     def timespan_area_gui(self):
         radius = self.curr_radius.value()
-        radius = int(radius)
+        # radius = int(radius)
         time = self.curr_time.value()
-        time = int(time)
+        # time = int(time)
         timespan = self.curr_timespan.value()
-        timespan = int(timespan)
+        # timespan = int(timespan)
         channel = self.curr_look_channel
         coords = self.curr_point
         img_id = self.curr_img_id
@@ -793,18 +765,18 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
     def timespan_image_gui(self):
         radius = self.curr_radius.value()
-        radius = int(radius)
+        # radius = int(radius)
         time = self.curr_time.value()
-        time = int(time)
+        # time = int(time)
         timespan = self.curr_timespan.value()
-        timespan = int(timespan)
+        # timespan = int(timespan)
         channel = self.curr_look_channel
-        label = self.class_labels
+        labels = self.class_labels
         
         img_here = tuple([self.curr_czi, channel, self.curr_img])
         img_id = db.get_img_id(img_here)
         
-        coords_in_img = db.points_by_img(img_id)
+        coords_in_img = db.coords_from_image(img_id)
         
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
@@ -816,7 +788,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             img = imgarr_all[t]
             img_list.append(img)
         
-        coords_img = read_areas.timespan_image(coords_in_img, img_list, radius, img_id, timespan, label)
+        coords_img = read_areas.timespan_image(coords_in_img, img_list, radius, img_id, timespan, labels)
         self.detected_coords = coords_img
         return
         
@@ -844,11 +816,12 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         coords_by_img = []
         
-        img_id_list = db.img_ids_by_czi(czi_name)
+        list_img_ids = db.img_ids_by_czi(czi_name)
+        img_id_list = []
         
-        for img_id in img_id_list:
-            img_id = int(img_id[0])            
-            coords_in_img = db.coords_from_image(img_id)
+        for img_id in list_img_ids:
+            img_id_list.append(img_id[0])           
+            coords_in_img = db.coords_from_image(img_id[0])
             coords_by_img.append(coords_in_img)
         
         coords_czi = read_areas.timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, label)
