@@ -36,15 +36,15 @@ def drop_table(table_name):
     return
     
 def reset_tables():
-    for table_name in ['points', 'tiles', 'images', 'czis', 'timeseries']:
+    for table_name in ['timeseries', 'points', 'tiles', 'images', 'czis']:
         drop_table(table_name)
     return
 
-def all_db_csv():
-    czi_csv()
-    imgs_csv()
-    tiles_csv()
-    points_csv()
+def all_db_csv(save_path):
+    czi_csv(save_path)
+    imgs_csv(save_path)
+    tiles_csv(save_path)
+    points_csv(save_path)
 
 
 
@@ -80,9 +80,9 @@ def return_czis_list():
     return(result)
     conn.commit()
 
-def czi_csv():
+def czi_csv(save_path):
     cur.execute("SELECT * FROM czis")
-    with open('czis.csv', 'w', newline = '', encoding = 'utf-8') as file:
+    with open(save_path/'czis.csv', 'w', newline = '', encoding = 'utf-8') as file:
         writer = csv.writer(file)
         writer.writerow([col[0] for col in cur.description])
         writer.writerows(cur.fetchall())
@@ -170,9 +170,9 @@ def return_imgs_list():
     return(result)
     conn.commit()
 
-def imgs_csv():
+def imgs_csv(save_path):
     cur.execute("SELECT * FROM images")
-    with open('images.csv', 'w', newline = '', encoding = 'utf-8') as file:
+    with open(save_path/'images.csv', 'w', newline = '', encoding = 'utf-8') as file:
         writer = csv.writer(file)
         writer.writerow([col[0] for col in cur.description])
         writer.writerows(cur.fetchall())
@@ -327,9 +327,9 @@ def return_tiles_list():
     return(result)
     conn.commit()
    
-def tiles_csv():
+def tiles_csv(save_path):
     cur.execute("SELECT * FROM tiles")
-    with open('tiles.csv', 'w', newline = '', encoding = 'utf-8') as file:
+    with open(save_path/'tiles.csv', 'w', newline = '', encoding = 'utf-8') as file:
         writer = csv.writer(file)
         writer.writerow([col[0] for col in cur.description])
         writer.writerows(cur.fetchall())
@@ -454,6 +454,8 @@ def set_point_img(point_id, img_id):                     # tile part of image
 
 
 # def points_by_tile(tile_id):
+    
+    
 
 def coords_from_image(img_id):
     query = """
@@ -468,7 +470,18 @@ def coords_from_image(img_id):
     rows_once = list(dict.fromkeys(rows))
     conn.commit()
     return rows_once
+
+
+def coords_from_czi(czi_name):
+    czi_coords = []
+    img_ids = img_ids_by_czi(czi_name)
+    for img_id in img_ids:
+        i = img_id[0]
+        cs = coords_from_image(i)
+        czi_coords.append(cs)
     
+    return(czi_coords)
+
     
 def look_img_points(img_id):
     print(coords_from_image(img_id))
@@ -476,8 +489,6 @@ def look_img_points(img_id):
 
 # def time_of_point(coords, img_id):
     
-
-
 
 def point_type_list():
     cur.execute("SELECT DISTINCT point_type FROM points")
@@ -512,7 +523,7 @@ def type_of_point(coord, img_id):
     cur.execute(query, (int(coord[0]), int(coord[1]), int(img_id)))
     result = cur.fetchall()
     conn.commit()
-    return result
+    return result#[0][0]
     
 
 def look_points_list():
@@ -530,9 +541,9 @@ def return_points_list():
     conn.commit()
 
 
-def points_csv():
+def points_csv(save_path):
     cur.execute("SELECT * FROM points")
-    with open('points.csv', 'w', newline = '', encoding = 'utf-8') as file:
+    with open(save_path/'points.csv', 'w', newline = '', encoding = 'utf-8') as file:
         writer = csv.writer(file)
         writer.writerow([col[0] for col in cur.description])
         writer.writerows(cur.fetchall())
