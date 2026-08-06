@@ -11,6 +11,7 @@ from PIL import Image
 import cv2
 import numpy as np
 import csv
+import torch
 
 # create directories
 
@@ -30,7 +31,7 @@ import programs.coords.coords as coords
 import programs.read_areas.read_areas as read_areas
 
 
-czi_name = 'B3+CHIR_d2x2-FAv-Spy650.czi'
+czi_name = 'B2+CTRL_d2x2-FAv-Spy650.czi'
 read_channel = 2
 look_channel = 1
 confi = 51
@@ -747,12 +748,11 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     czi_path = data_path/'czi_data'/str(czi_name)
     czi_here = asczi.CziFile(str(czi_path))
     
-    while True:
-        try:    
-            db.new_czi(czi_name)
-            
-        except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError):
-            break
+    try:
+        db.new_czi(czi_name)
+        
+    except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError):
+        print('already saved czi')
     
     tiem = czi_here.get_dims_shape()[0]['T'][1]
     czi_part, _ = czi_here.read_image()
@@ -760,7 +760,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     czi_id = db.get_czis_id(czi_name)
     
     img_list, img_id_list = list_imgs(tiem, imgarr_all, czi_name, czi_id, read_channel)
-            
+    
     rgb_list = rgb_split.rgb_split(img_list)    # arrays
     
     # state: large image in rgb
@@ -771,6 +771,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
         try:
             img = rgb_list[t]
             img_id = img_id_list[t]
+            db.set_img_czi_name(img_id, czi_name)
             splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, read_channel, img_id)
             # db.set_img_czi(img_id, czi_id)
             splitted_img_list.append([splitted, img_id])       # splitted = all_splitted of img
@@ -778,6 +779,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
         except mysql.connector.errors.IntegrityError:
             img = rgb_list[t]
             img_id = img_id_list[t]
+            db.set_img_czi_name(img_id, czi_name)
             splitted, tile_coords_all = pic_split.create_image_exist(img, img_id, read_channel)
             tile_names = db.get_tiles_from_image(img_id)
             splitted_img_list.append([splitted, img_id])
@@ -789,10 +791,10 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
         tile_basics.append([tile_names[n], tile_coords_all[n]])   # same format in czi
     
     # yolo-part
-    
+
     need_conf = int(confi)/100
 
-    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels)    # needs array
+    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels, czi_name)    # needs array
     # maybe need all_splitted again
     
     coords_by_img = []
@@ -835,7 +837,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     # np.savetxt(csv_name, timeseries, delimiter=';', fmt='%.2f')
     
     # for german | . to , | , to ;
-    with open(csv_name, 'w', newline = '', encoding = 'utf-8-sig') as w:
+    with open(path/csv_name, 'w', newline = '', encoding = 'utf-8-sig') as w:
         writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
         for coord, row in zip(coords_of_all, timeseries):
             point_coord = " ".join(str(int(c)) for c in coord)
@@ -844,7 +846,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     
     print('saved ', csv_name)
 
-    db.all_db_csv()
+    db.all_db_csv(data_path)
     return(timeseries)
 
 
