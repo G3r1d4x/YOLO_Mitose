@@ -40,11 +40,11 @@ def reset_tables():
         drop_table(table_name)
     return
 
-def all_db_csv():
-    czi_csv()
-    imgs_csv()
-    tiles_csv()
-    points_csv()
+def all_db_csv(save_path):
+    czi_csv(save_path)
+    imgs_csv(save_path)
+    tiles_csv(save_path)
+    points_csv(save_path)
 
 
 
@@ -57,10 +57,16 @@ def new_czi(czi_name):
     	czi_name VARCHAR(255) UNIQUE
     )
     ''')
-    conn.commit()                                     # for czis
-    cur.execute("INSERT INTO czis (czi_name) VALUES (%s)", (str(czi_name),))  # mby need if not in ...
     conn.commit()
-    return cur.lastrowid
+    cur.execute("SELECT czi_id FROM czis WHERE czi_name=%s", (czi_name,))
+    row = cur.fetchone()
+    if row is None:
+        cur.execute("INSERT INTO czis (czi_name) VALUES (%s)", (czi_name,))
+        conn.commit()
+        czi_id = cur.lastrowid
+    else:
+        czi_id = row[0]
+    return(czi_id)
 
 def set_czi_name(czi_id, name):
     cur.execute("UPDATE czis SET czi_name=%s WHERE czi_id=%s", (name, czi_id))
@@ -80,9 +86,9 @@ def return_czis_list():
     return(result)
     conn.commit()
 
-def czi_csv():
+def czi_csv(save_path):
     cur.execute("SELECT * FROM czis")
-    with open('czis.csv', 'w', newline = '', encoding = 'utf-8') as file:
+    with open(save_path/'czis.csv', 'w', newline = '', encoding = 'utf-8') as file:
         writer = csv.writer(file)
         writer.writerow([col[0] for col in cur.description])
         writer.writerows(cur.fetchall())
@@ -129,16 +135,20 @@ def new_img(img_name, channel, czi_name, czi_id):
     )
     """)
     conn.commit()   # UNIQUE (img_name, channel, czi_name),
-    try:
+    cur.execute("SELECT img_id FROM images WHERE img_name = %s AND channel = %s AND czi_id = %s", (img_name, channel, czi_id))
+    row = cur.fetchone()
+    if row is None:
         cur.execute("""INSERT INTO images (img_name, 
                     channel, 
                     czi_name, 
                     czi_id) 
                     VALUES (%s, %s, %s, %s)""", (str(img_name), int(channel), str(czi_name), str(czi_id)))
         conn.commit()
-    except mysql.connector.errors.DatabaseError:
-        return
-    return cur.lastrowid
+        img_id = cur.lastrowid
+    else:
+        img_id = row[0]
+    return(img_id)
+
 
 def set_img_name(img_id, name):
     cur.execute("UPDATE images SET img_name=%s WHERE img_id=%s", (name, img_id))
@@ -170,9 +180,9 @@ def return_imgs_list():
     return(result)
     conn.commit()
 
-def imgs_csv():
+def imgs_csv(save_path):
     cur.execute("SELECT * FROM images")
-    with open('images.csv', 'w', newline = '', encoding = 'utf-8') as file:
+    with open(save_path/'images.csv', 'w', newline = '', encoding = 'utf-8') as file:
         writer = csv.writer(file)
         writer.writerow([col[0] for col in cur.description])
         writer.writerows(cur.fetchall())
@@ -242,10 +252,10 @@ def get_img_id(img_here):           # img_here = choose_img = tuple
 
 def get_img_channel(img_id):           # img_here = choose_img = tuple
     cur.execute("""SELECT channel FROM images
-                WHERE img_id=%s """)
+                WHERE img_id = %s """, (img_id, ))
     conn.commit()
     results = cur.fetchall()
-    return results
+    return results[0][0]
     
 def img_ids_by_czi(czi_name):
     query = """
@@ -288,13 +298,22 @@ def new_tile(tile_name, x0, y0, channel, img_id):
     )
     """)
     conn.commit()
-    cur.execute("""INSERT INTO tiles (tile_name, 
-                x0, 
-                y0, 
-                channel, 
-                img_id) 
-                VALUES (%s, %s, %s, %s, %s)""", (str(tile_name), x0, y0, channel, img_id))
-    conn.commit()
+    cur.execute("SELECT tile_id FROM tiles WHERE tile_name = %s AND channel = %s AND img_id = %s", (tile_name, channel, img_id))
+    row = cur.fetchone()
+    if row is None:
+        cur.execute("""INSERT INTO tiles (tile_name, 
+                    x0, 
+                    y0, 
+                    channel, 
+                    img_id) 
+                    VALUES (%s, %s, %s, %s, %s)""", (str(tile_name), x0, y0, channel, img_id))
+        conn.commit()
+        tile_id = cur.lastrowid
+    else:
+        tile_id = row[0]
+    return(tile_id)
+
+    
     return cur.lastrowid
 
 def set_x_tile(tile_id, x0):          # maybe add to create new
@@ -327,9 +346,9 @@ def return_tiles_list():
     return(result)
     conn.commit()
    
-def tiles_csv():
+def tiles_csv(save_path):
     cur.execute("SELECT * FROM tiles")
-    with open('tiles.csv', 'w', newline = '', encoding = 'utf-8') as file:
+    with open(save_path/'tiles.csv', 'w', newline = '', encoding = 'utf-8') as file:
         writer = csv.writer(file)
         writer.writerow([col[0] for col in cur.description])
         writer.writerows(cur.fetchall())
@@ -346,7 +365,7 @@ def get_tile_id(tile_name, img_id, channel):
     cur.execute(query, (tile_name, img_id, channel))
     conn.commit()
     tile_id = cur.fetchall()
-    return tile_id
+    return tile_id[0][0]
     
 # coords from tile from spec image
 def get_coords_from_image_tile(tile_name, img_id):          # gives x0, y0
@@ -414,27 +433,34 @@ def get_tile_coords(img_id):
 
 # 18.03.2026
 
-def new_point(img_id, coords, point_type):          # tupel from get_coords()
+def new_point(img_id, coords, point_type, czi_name):          # tupel from get_coords()
     xp = coords[0]
     yp = coords[1]
     cur.execute("""
     CREATE TABLE IF NOT EXISTS points (
         point_id INT AUTO_INCREMENT PRIMARY KEY,
         point_type VARCHAR(255),
+        czi_name VARCHAR(255),
         xp INT,
         yp INT,
         img_id INT,
-        FOREIGN KEY (img_id) REFERENCES images(img_id)
-    )
-    """)
-    conn.commit()                  # UNIQUE (xp, yp, img_id),
-    cur.execute("""INSERT INTO points (xp, 
-                yp, 
-                img_id, 
-                point_type) 
-                VALUES (%s, %s, %s, %s)""", (xp, yp, img_id, point_type))
+        FOREIGN KEY (img_id) REFERENCES images(img_id))""")
     conn.commit()
-    return cur.lastrowid
+    cur.execute("SELECT point_id FROM points WHERE xp = %s AND yp = %s AND img_id = %s AND czi_name = %s", (xp, yp, img_id, czi_name))
+    row = cur.fetchone()
+    if row is None:
+        cur.execute("""INSERT INTO points (xp, 
+                    yp, 
+                    img_id, 
+                    point_type,
+                    czi_name) 
+                    VALUES (%s, %s, %s, %s, %s)""", (xp, yp, img_id, point_type, czi_name))
+        conn.commit()
+        point_id = cur.lastrowid
+    else:
+        point_id = row[0]
+    return(point_id)
+
 
 def set_x_point(point_id, xp):          # maybe add to create new
     cur.execute("UPDATE points SET xp=%s WHERE point_id=%s", (xp, point_id))
@@ -454,6 +480,8 @@ def set_point_img(point_id, img_id):                     # tile part of image
 
 
 # def points_by_tile(tile_id):
+    
+    
 
 def coords_from_image(img_id):
     query = """
@@ -468,7 +496,18 @@ def coords_from_image(img_id):
     rows_once = list(dict.fromkeys(rows))
     conn.commit()
     return rows_once
+
+
+def coords_from_czi(czi_name):
+    czi_coords = []
+    img_ids = img_ids_by_czi(czi_name)
+    for img_id in img_ids:
+        i = img_id[0]
+        cs = coords_from_image(i)
+        czi_coords.append(cs)
     
+    return(czi_coords)
+
     
 def look_img_points(img_id):
     print(coords_from_image(img_id))
@@ -476,8 +515,6 @@ def look_img_points(img_id):
 
 # def time_of_point(coords, img_id):
     
-
-
 
 def point_type_list():
     cur.execute("SELECT DISTINCT point_type FROM points")
@@ -512,7 +549,7 @@ def type_of_point(coord, img_id):
     cur.execute(query, (int(coord[0]), int(coord[1]), int(img_id)))
     result = cur.fetchall()
     conn.commit()
-    return result
+    return result#[0][0]
     
 
 def look_points_list():
@@ -530,9 +567,9 @@ def return_points_list():
     conn.commit()
 
 
-def points_csv():
+def points_csv(save_path):
     cur.execute("SELECT * FROM points")
-    with open('points.csv', 'w', newline = '', encoding = 'utf-8') as file:
+    with open(save_path/'points.csv', 'w', newline = '', encoding = 'utf-8') as file:
         writer = csv.writer(file)
         writer.writerow([col[0] for col in cur.description])
         writer.writerows(cur.fetchall())
@@ -558,15 +595,22 @@ def new_timeseries(img_id, coords, series, czi_name):
         yp INT,
         series JSON,
         FOREIGN KEY (img_id) REFERENCES images(img_id))""")
-    conn.commit()                  # UNIQUE (xp, yp, img_id),
-    cur.execute("""INSERT INTO timeseries (xp, 
-                yp, 
-                img_id, 
-                series, 
-                czi_name) 
-                VALUES (%s, %s, %s, %s, %s)""", (xp, yp, img_id, series, czi_name))
     conn.commit()
-    return cur.lastrowid
+    cur.execute("SELECT series_id FROM timeseries WHERE xp = %s AND yp = %s AND img_id = %s AND czi_name = %s", (xp, yp, img_id, czi_name))
+    row = cur.fetchone()
+    if row is None:
+        cur.execute("""INSERT INTO timeseries (xp, 
+                    yp, 
+                    img_id, 
+                    series, 
+                    czi_name) 
+                    VALUES (%s, %s, %s, %s, %s)""", (xp, yp, img_id, series, czi_name))
+        conn.commit()
+        series_id = cur.lastrowid
+    else:
+        series_id = row[0]
+    return(series_id)
+
 
 
 def series_from_czi(czi_name):
