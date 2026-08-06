@@ -11,6 +11,7 @@ from PIL import Image
 import cv2
 import numpy as np
 import csv
+import torch
 
 # create directories
 
@@ -38,7 +39,7 @@ modelname = 'model61.pt'
 train_name = 'yolo_models/' + modelname
 train_path = data_path/train_name
 model = YOLO(train_path)
-class_labels = 'all'
+class_labels = ['apoptosis', 'mitosis']
 radius = 3
 timespan = 3
 chosen_area = 'czi'
@@ -198,11 +199,13 @@ def coords_main(data_path):
 def list_imgs(tiem, imgarr_all, czi_name, czi_id, channel):
     img_list = []
     img_id_list = []
+    # img_here = None
 
     try:
         for t in range(tiem):
             img = imgarr_all[t]*100
             img_name = ('pic_'+str(int(t+1)).zfill(4))
+            db.new_img(img_name, channel, czi_name, czi_id)
             img_here = tuple([czi_name, channel, img_name])
             img_id = db.get_img_id(img_here)
             db.set_img_czi(img_id, czi_id)
@@ -214,7 +217,6 @@ def list_imgs(tiem, imgarr_all, czi_name, czi_id, channel):
         for t in range(tiem):
             img = imgarr_all[t]*100
             img_name = ('pic_'+str(int(t+1)).zfill(4))
-            db.new_img(img_name, channel, czi_name, czi_id)
             img_here = tuple([czi_name, channel, img_name])
             img_id = db.get_img_id(img_here)
             db.set_img_czi(img_id, czi_id)
@@ -407,13 +409,6 @@ def area_means(coords_by_img):
     return(areae)
 
     # save the areas
-
-
-train61 = data_path/'yolo_models/model61.pt'    # .pt == pretrained
-# later choosable
-model = YOLO(train61)
-class_labels = 'all'
-
 
 
 def full_process(data_path, model, class_labels):
@@ -762,7 +757,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     
     tiem = czi_here.get_dims_shape()[0]['T'][1]
     czi_part, _ = czi_here.read_image()
-    imgarr_all = list(czi_part[0, 0, :, (read_channel-1), 0, :, ])  # correct (69, 1557, 2290)
+    imgarr_all = list(czi_part[0, 0, :, (int(read_channel)-1), 0, :, ])  # correct (69, 1557, 2290)
     czi_id = db.get_czis_id(czi_name)
     
     img_list, img_id_list = list_imgs(tiem, imgarr_all, czi_name, czi_id, read_channel)
@@ -777,20 +772,18 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
         try:
             img = rgb_list[t]
             img_id = img_id_list[t]
-        
-            splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, read_channel, img_id) # , img_id
-        
+            db.set_img_czi_name(img_id, czi_name)
+            splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, read_channel, img_id)
             # db.set_img_czi(img_id, czi_id)
             splitted_img_list.append([splitted, img_id])       # splitted = all_splitted of img
+            
         except mysql.connector.errors.IntegrityError:
-            # print('already splitted')
-            # or load from db
             img = rgb_list[t]
             img_id = img_id_list[t]
+            db.set_img_czi_name(img_id, czi_name)
             splitted, tile_coords_all = pic_split.create_image_exist(img, img_id, read_channel)
             tile_names = db.get_tiles_from_image(img_id)
             splitted_img_list.append([splitted, img_id])
-            # tile_coords_all = db.get_tile_coords(img_id)
     
     # state: tiles in rgb
     
@@ -799,7 +792,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
         tile_basics.append([tile_names[n], tile_coords_all[n]])   # same format in czi
     
     # yolo-part
-    
+
     need_conf = int(confi)/100
 
     results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels)    # needs array
@@ -835,15 +828,17 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     # imgarr_all_look = czi_part[0, 0, :, look_channel, 0, :, ]  # correct (69, 1557, 2290)
 
     # get in csv
+    imgarr_look = list(czi_part[0, 0, :, (int(read_channel)-1), 0, :, ])
+    img_list_look, img_id_list = list_imgs(tiem, imgarr_look, czi_name, czi_id, look_channel)
 
     radius = int(radius)
-    timeseries = read_areas.area_fulltime_czi(coords_by_img, img_list, radius, img_id_list, czi_name)
+    timeseries = read_areas.area_fulltime_czi(coords_by_img, img_list_look, radius, img_id_list, czi_name)
 
     csv_name = str('timeseries_' + czi_name[:-4] + '.csv')
     # np.savetxt(csv_name, timeseries, delimiter=';', fmt='%.2f')
     
     # for german | . to , | , to ;
-    with open(csv_name, 'w', newline = '', encoding = 'utf-8-sig') as w:
+    with open(path/csv_name, 'w', newline = '', encoding = 'utf-8-sig') as w:
         writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
         for coord, row in zip(coords_of_all, timeseries):
             point_coord = " ".join(str(int(c)) for c in coord)
@@ -852,7 +847,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     
     print('saved ', csv_name)
 
-    db.all_db_csv()
+    db.all_db_csv(data_path)
     return(timeseries)
 
 
