@@ -53,37 +53,33 @@ def timespan_area(coordis, img_list, radius, img_id, timespan):       # fo speci
     # time_here = 0
     # while True:
     for t in range(img_id-timediff, img_id+timediff+1):         # +1 to get 2 over t, python is weird
-        # if t >= len(img_list):
-        #     break
-
-        area_in_t = read_area(coordis, radius, img_list[t])
-        area_in_time.append(float(np.mean(list(area_in_t))))
-        # time_here += 1
+        try:
+            area_in_t = read_area(coordis, radius, img_list[t])
+            area_in_time.append(float(np.mean(list(area_in_t))))
+        except IndexError:
+            break
             
     return(area_in_time)
 
 
-def timespan_image(coords_by_img, img_list, radius, img_id, timespan, label):       # for specific occurence
+def timespan_image(coords_in_img, img_list, radius, img_id, timespan, labels):       # for specific occurence
     image_in_time = []
     coords_of_areas = []
-           # longer array of coords
     
 
-    # if label == 'all':
-    for coordis in coords_by_img:
-        for c in coordis:
+    for c in coords_in_img:
+        while True:
             try:
-                area_in_t = timespan_area(c, img_list, radius, img_id, timespan)
-                print('area in', img_id, c, ':', area_in_t)
-                image_in_time.append(area_in_t)
-                coords_of_areas.append(c)
-                
-            except:
-                if db.type_of_point(c, img_id+1) == str(label):
+                type_here = db.type_of_point(c, img_id)[0][0]
+                if type_here in labels:
                     area_in_t = timespan_area(c, img_list, radius, img_id, timespan)
                     print('area in', img_id, c, ':', area_in_t)
                     image_in_time.append(area_in_t)
                     coords_of_areas.append(c)
+                break
+                    
+            except:
+                break
 
     coords_linked = []        
     for i in range(len(image_in_time)):
@@ -93,33 +89,37 @@ def timespan_image(coords_by_img, img_list, radius, img_id, timespan, label):   
 
 
 
-def timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, label):
+def timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, labels):
 
     all_areas = []    
-    time = 0
+    timi = 0
     
     for img_id in img_id_list:
-        times_area = timespan_image(coords_by_img, img_list, radius, time, timespan, label)
-        all_areas.append(times_area)
-        time += 1
-        print('read image', img_id, 'time in czi:', time)
-    return(all_areas)
+        img_id = int(img_id)
+        try:
+            times_area = timespan_image(coords_by_img[timi], img_list, radius, int(img_id - int(len(coords_by_img))) + abs(len(coords_by_img )- img_id), timespan, labels)
+            all_areas.append(times_area)
+            timi += 1
+            print('read image', img_id, '| time in czi:', timi)
+        except IndexError:
+            return(all_areas)
+            break
 
 
 def area_detecting(coords_by_img, img_list, img_id_list):      # to use in czi_to_coords
         
     radius = int(input('Radius : '))
     timespan = int(input('Timespan : '))
-    label = str(input('Classes : ')).strip("'\"")
+    labels = str(input('Classes : ')).strip("'\"")
     
     chosen_func = str(input('1 czi - 2 image - 3 single area : '))
     
     if chosen_func == '1':
-	    area = timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, label)
+	    area = timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, labels)
         
     elif chosen_func == '2':
         img_id = int(input('Image Nr : '))
-        area = timespan_image(coords_by_img, img_list, radius, img_id, timespan, label)
+        area = timespan_image(coords_by_img, img_list, radius, img_id, timespan, labels)
         
     elif chosen_func == '3':
         img_id = int(input('Image Nr : '))
@@ -135,17 +135,17 @@ def area_detecting(coords_by_img, img_list, img_id_list):      # to use in czi_t
 
 
 
-def area_detecting_gui(coords_by_img, img_list, img_id_list, label, radius, timespan, chosen_func):
+def area_detecting_gui(coords_by_img, img_list, img_id_list, labels, radius, timespan, chosen_func):
     
     radius = int(radius)
     timespan = int(timespan)
     
     if chosen_func == 'czi':
-	    area = timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, label)
+	    area = timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, labels)
         
     elif chosen_func == 'image':
         img_id = int(input('Image Nr : '))
-        area = timespan_image(coords_by_img, img_list, radius, img_id, timespan, label)
+        area = timespan_image(coords_by_img, img_list, radius, img_id, timespan, labels)
         
     elif chosen_func == 'single area':
         img_id = int(input('Image Nr : '))
