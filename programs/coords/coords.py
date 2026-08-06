@@ -12,25 +12,21 @@ def give_coords(results, need_conf, class_labels, img_id, coords_start):        
         boxes = r.boxes
         for box in boxes:
             conf = math.ceil((box.conf[0] * 100)) / 100
-            cls = int(box.cls[0])   
+            cls = int(box.cls[0])  
             label = class_labels[cls]    
-       	    if conf > need_conf :
-                coords_box = []
-                x1, y1, x2, y2 = box.xyxy[0]                            # boxen bereits aus YOLO
-                x1, y1, x2, y2 = int(x1), int(y1), int(x2), int(y2)     
-                w, h = x2 - x1, y2 - y1
-                mw = x2 - w/2 + x0
-                coords_box.append(int(mw))
-                mh = y2 - h/2 + y0
-                coords_box.append(int(mh))
-                coords_all.append(np.array(coords_box))     # array for later + tile_start
-
-                # needs the tilestart
-                db.new_point(img_id, coords_box, str(label))
-                # tile_coords = give_coords(in_tile, need_conf, class_labels, img_id)
-                # if len(tile_coords) > 0:
-                #     tile_coords += coords_start
-                        
+       	    if conf >= need_conf:
+                   coords_box = []
+                   x1, y1, x2, y2 = box.xyxy[0]                            # boxen bereits aus YOLO
+                   x1, y1, x2, y2 = int(x1), int(y1), int(x2), int(y2)     
+                   w, h = x2 - x1, y2 - y1
+                   mw = x2 - w/2 + x0
+                   coords_box.append(int(mw))
+                   mh = y2 - h/2 + y0
+                   coords_box.append(int(mh))
+                   coords_all.append(np.array(coords_box))     # array for later + tile_start
+   
+                   db.new_point(img_id, coords_box, str(label))
+     
                         
     return coords_all
           
@@ -60,7 +56,8 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
                 curr_name = tile_basics[t][0]
                 coords_start = np.array(tile_basics[t][1])      # arrays to eays + with coords
                 
-                in_tile = model(curr_tile)
+                model.to('cpu')
+                in_tile = model(curr_tile, device = 'cpu')
 
                 tile_coords = give_coords(in_tile, need_conf, class_labels, img_id, coords_start)
 
