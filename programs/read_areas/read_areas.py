@@ -73,18 +73,18 @@ def timespan_image(coords_by_img, img_list, radius, img_id, timespan, label):   
     for coordis in coords_by_img:
         for c in coordis:
             try:
-                area_in_t = timespan_area(c, img_list, radius, img_id, timespan)
-                print('area in', img_id, c, ':', area_in_t)
-                image_in_time.append(area_in_t)
-                coords_of_areas.append(c)
-                
-            except:
                 if db.type_of_point(c, img_id+1) == str(label):
                     area_in_t = timespan_area(c, img_list, radius, img_id, timespan)
                     print('area in', img_id, c, ':', area_in_t)
                     image_in_time.append(area_in_t)
                     coords_of_areas.append(c)
-
+                
+            except:
+                area_in_t = timespan_area(c, img_list, radius, img_id, timespan)
+                print('area in', img_id, c, ':', area_in_t)
+                image_in_time.append(area_in_t)
+                coords_of_areas.append(c)
+            
     coords_linked = []        
     for i in range(len(image_in_time)):
         coords_linked.append([coords_of_areas[i], image_in_time[i]])
