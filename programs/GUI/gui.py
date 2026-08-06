@@ -739,11 +739,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
     def timespan_area_gui(self):
         radius = self.curr_radius.value()
-        radius = int(radius)
+        # radius = int(radius)
         time = self.curr_time.value()
-        time = int(time)
+        # time = int(time)
         timespan = self.curr_timespan.value()
-        timespan = int(timespan)
+        # timespan = int(timespan)
         channel = self.curr_look_channel
         coords = self.curr_point
         img_id = self.curr_img_id
@@ -765,18 +765,18 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
     def timespan_image_gui(self):
         radius = self.curr_radius.value()
-        radius = int(radius)
+        # radius = int(radius)
         time = self.curr_time.value()
-        time = int(time)
+        # time = int(time)
         timespan = self.curr_timespan.value()
-        timespan = int(timespan)
+        # timespan = int(timespan)
         channel = self.curr_look_channel
-        label = self.class_labels
+        labels = self.class_labels
         
         img_here = tuple([self.curr_czi, channel, self.curr_img])
         img_id = db.get_img_id(img_here)
         
-        coords_in_img = db.points_by_img(img_id)
+        coords_in_img = db.coords_from_image(img_id)
         
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
@@ -788,7 +788,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             img = imgarr_all[t]
             img_list.append(img)
         
-        coords_img = read_areas.timespan_image(coords_in_img, img_list, radius, img_id, timespan, label)
+        coords_img = read_areas.timespan_image(coords_in_img, img_list, radius, img_id, timespan, labels)
         self.detected_coords = coords_img
         return
         
@@ -816,11 +816,12 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         coords_by_img = []
         
-        img_id_list = db.img_ids_by_czi(czi_name)
+        list_img_ids = db.img_ids_by_czi(czi_name)
+        img_id_list = []
         
-        for img_id in img_id_list:
-            img_id = int(img_id[0])            
-            coords_in_img = db.coords_from_image(img_id)
+        for img_id in list_img_ids:
+            img_id_list.append(img_id[0])           
+            coords_in_img = db.coords_from_image(img_id[0])
             coords_by_img.append(coords_in_img)
         
         coords_czi = read_areas.timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, label)
