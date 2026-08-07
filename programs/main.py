@@ -205,21 +205,18 @@ def list_imgs(tiem, imgarr_all, czi_name, czi_id, channel):
         for t in range(tiem):
             img = imgarr_all[t]*100
             img_name = ('pic_'+str(int(t+1)).zfill(4))
-            db.new_img(img_name, channel, czi_name, czi_id)
+            db.new_img(img_name, channel, t, czi_name, czi_id)
             img_here = tuple([czi_name, channel, img_name])
             img_id = db.get_img_id(img_here)
-            db.set_img_czi(img_id, czi_id)
             img_list.append(img)
             img_id_list.append(img_id)
 
-    except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError, IndexError, mysql.connector.errors.DatabaseError, mysql.connector.errors.InternalError): #  as e
-        # if e.errno == 1146:
+    except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError, IndexError, mysql.connector.errors.DatabaseError, mysql.connector.errors.InternalError):
         for t in range(tiem):
             img = imgarr_all[t]*100
             img_name = ('pic_'+str(int(t+1)).zfill(4))
             img_here = tuple([czi_name, channel, img_name])
             img_id = db.get_img_id(img_here)
-            db.set_img_czi(img_id, czi_id)
             img_list.append(img)
             img_id_list.append(img_id)
     
@@ -748,12 +745,11 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     czi_path = data_path/'czi_data'/str(czi_name)
     czi_here = asczi.CziFile(str(czi_path))
     
-    while True:
-        try:    
-            db.new_czi(czi_name)
-            
-        except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError):
-            break
+    try:
+        db.new_czi(czi_name)
+        
+    except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError):
+        print('already saved czi')
     
     tiem = czi_here.get_dims_shape()[0]['T'][1]
     czi_part, _ = czi_here.read_image()
@@ -761,7 +757,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     czi_id = db.get_czis_id(czi_name)
     
     img_list, img_id_list = list_imgs(tiem, imgarr_all, czi_name, czi_id, read_channel)
-            
+    
     rgb_list = rgb_split.rgb_split(img_list)    # arrays
     
     # state: large image in rgb
@@ -772,15 +768,12 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
         try:
             img = rgb_list[t]
             img_id = img_id_list[t]
-            db.set_img_czi_name(img_id, czi_name)
             splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, read_channel, img_id)
-            # db.set_img_czi(img_id, czi_id)
             splitted_img_list.append([splitted, img_id])       # splitted = all_splitted of img
             
         except mysql.connector.errors.IntegrityError:
             img = rgb_list[t]
             img_id = img_id_list[t]
-            db.set_img_czi_name(img_id, czi_name)
             splitted, tile_coords_all = pic_split.create_image_exist(img, img_id, read_channel)
             tile_names = db.get_tiles_from_image(img_id)
             splitted_img_list.append([splitted, img_id])
@@ -795,7 +788,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
 
     need_conf = int(confi)/100
 
-    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels)    # needs array
+    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels, czi_name)    # needs array
     # maybe need all_splitted again
     
     coords_by_img = []
@@ -829,10 +822,10 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
 
     # get in csv
     imgarr_look = list(czi_part[0, 0, :, (int(read_channel)-1), 0, :, ])
-    img_list_look, img_id_list = list_imgs(tiem, imgarr_look, czi_name, czi_id, look_channel)
+    img_list_look, img_id_looks = list_imgs(tiem, imgarr_look, czi_name, czi_id, look_channel)
 
     radius = int(radius)
-    timeseries = read_areas.area_fulltime_czi(coords_by_img, img_list_look, radius, img_id_list, czi_name)
+    timeseries = read_areas.area_fulltime_czi(coords_by_img, img_list_look, radius, img_id_looks, czi_name)
 
     csv_name = str('timeseries_' + czi_name[:-4] + '.csv')
     # np.savetxt(csv_name, timeseries, delimiter=';', fmt='%.2f')
