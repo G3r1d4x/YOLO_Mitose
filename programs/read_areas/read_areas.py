@@ -47,22 +47,22 @@ def read_area(coordis, radius, img):     # coords = [x, y] ; use img as variable
             break
         
 
-def timespan_area(coordis, img_list, radius, img_id, timespan):       # fo specific occurence
+def timespan_area(coordis, img_list, radius, timepoint, timespan):       # fo specific occurence
     area_in_time = []
     timediff = int(timespan/2)
     # time_here = 0
     # while True:
-    for t in range(img_id-timediff, img_id+timediff+1):         # +1 to get 2 over t, python is weird
+    for t in range(timepoint-timediff, timepoint+timediff+1):         # +1 to get 2 over t, python is weird
         try:
             area_in_t = read_area(coordis, radius, img_list[t])
             area_in_time.append(float(np.mean(list(area_in_t))))
         except IndexError:
             break
-            
+    print('area in ', coordis, ' : ' , area_in_time)            
     return(area_in_time)
 
 
-def timespan_image(coords_in_img, img_list, radius, img_id, timespan, labels):       # for specific occurence
+def timespan_image(coords_in_img, img_id, timepoint, img_list, radius, timespan, labels):       # for specific occurence
     image_in_time = []
     coords_of_areas = []
     
@@ -72,7 +72,7 @@ def timespan_image(coords_in_img, img_list, radius, img_id, timespan, labels):  
             try:
                 type_here = db.type_of_point(c, img_id)[0][0]
                 if type_here in labels:
-                    area_in_t = timespan_area(c, img_list, radius, img_id, timespan)
+                    area_in_t = timespan_area(c, img_list, radius, timepoint, timespan)
                     print('area in', img_id, c, ':', area_in_t)
                     image_in_time.append(area_in_t)
                     coords_of_areas.append(c)
@@ -95,9 +95,8 @@ def timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, labels)
     timi = 0
     
     for img_id in img_id_list:
-        img_id = int(img_id)
         try:
-            times_area = timespan_image(coords_by_img[timi], img_list, radius, int(img_id - int(len(coords_by_img))) + abs(len(coords_by_img )- img_id), timespan, labels)
+            times_area = timespan_image(coords_by_img[timi], img_id, timi, img_list, radius, timespan, labels)
             all_areas.append(times_area)
             timi += 1
             print('read image', img_id, '| time in czi:', timi)
@@ -187,11 +186,11 @@ def area_fulltime_czi(coords_by_img, img_list, radius, img_id_list, czi_name):
     return(all_timeseries)
 
 
-def area_fulltime_img(coords_by_img, img_list, radius, img_id):
+def area_fulltime_img(coords_by_img, img_list, radius, img_id, czi_name):
     all_timeseries = []
     for coordis in coords_by_img:
         for c in coordis:
-            area_in_fulltime = timeseries_of_coord(c, img_list, radius, img_id)
+            area_in_fulltime = timeseries_of_coord(c, img_list, radius, img_id, czi_name)
             all_timeseries.append(area_in_fulltime)
     return(all_timeseries)
 
