@@ -1,0 +1,487 @@
+spyder env: /home/czi_ukj/spyder-env/bin/python
+https://docs.docker.com/engine/install/linux-postinstall/
+
+30.07.
+
+main error in rgb_split
+
+cv2.destroyAllWindows() 
+error: OpenCV(5.0.0) /io/opencv/modules/highgui/src/window.cpp:1210: error: (-2:Unspecified error) The function is not implemented. Rebuild the library with Windows, GTK+ 2.x or Cocoa support. If you are on Ubuntu or Debian, install libgtk2.0-dev and pkg-config, then re-run cmake or configure script in function 'destroyAllWindowsImpl'
+
+and in database
+no conn
+
+works after
+sudo mysql -u root -p
+CREATE USER 'local_user'@'localhost' IDENTIFIED BY 'wordpass';
+GRANT ALL PRIVILEGES ON czi_imgs_tiles.* TO 'local_user'@'localhost';
+FLUSH PRIVILEGES;
+
+
+next error:
+results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels)
+
+model = YOLO(train61)
+model(curr_tile)
+
+RuntimeError: GET was unable to find an engine to execute this computation
+
+works
+coords.img_coords_list
+	in_tile = model(curr_tile, device = 'cpu')
+	
+
+
+03.08.
+
+new db timeseries
+
+common errors require standard types, no arrays
+	all arrays convert to list
+
+area_fulltime_czi(coords_by_img, img_list, radius, img_id_list, czi_name):
+    all_timeseries = []
+    for i in range(len(coords_by_img)):
+        img_id = img_id_list[i]
+        coords = coords_by_img[i]
+        for c in coords:
+            area_in_fulltime = timeseries_of_coord(c, img_list, radius, img_id, czi_name)
+            all_timeseries.append(area_in_fulltime)
+    return(all_timeseries)
+    
+goes db
+new_timeseries(img_id, coords, timeseries, czi_name):
+    xp = coords[0]
+    yp = coords[1]
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS timeseries (
+        series_id INT AUTO_INCREMENT PRIMARY KEY,
+        timeseries JSON,
+        xp INT,
+        yp INT,
+        img_id INT,
+        czi_name VARCHAR(255), 
+        FOREIGN KEY (img_id) REFERENCES images(img_id)
+    )
+    """)
+    conn.commit()                  # UNIQUE (xp, yp, img_id),
+    cur.execute("INSERT INTO points (xp, yp, img_id, timeseries, czi_name) VALUES (%s, %s, %s, %s. %s)", (xp, yp, img_id, timeseries, czi_name))
+    conn.commit()
+    
+gives error
+
+ProgrammingError: Failed processing format-parameters; Python 'int64' cannot be converted to a MySQL type
+
+img_list array([[    0,  1300,  2100, ...,  1300,  1400,  1200],
+        [    0,  1400,  3500, ..., 15900, 10600,  1100],
+        [    0,  1900,  3300, ..., 14000,  6000,  3700],
+        ...,
+        [10100,  7000,  9500, ...,  5200,     0,     0],
+        [ 8300,  8300, 13300, ...,  4400,     0,     0],
+        [11200, 12100,  6300, ...,  3400,     0,     0]], shape=(1558, 2290), dtype=uint16)
+
+
+problem in imgarr_all
+
+coords
+Out[160]: [array([192, 594])]
+c
+Out[161]: [np.int64(192), np.int64(594)]
+
+new_c = []
+    for n in coord:
+        new_c.append(int(n))
+
+next: list
+area_in_fulltime to json?
+json_list = json.dumps(list)
+
+def timeseries_of_coord(coord, img_list, radius, img_id, czi_name):
+    new_c = []
+    for n in coord:
+        new_c.append(int(n))
+    area_in_fulltime = []
+    for t in range(len(img_list)):
+        area_in_time = read_area(new_c, radius, img_list[t])
+        area_to_add = np.mean(area_in_time)
+        area_in_fulltime.append(float(area_to_add))
+    area_in_full_json = json.dumps(area_in_fulltime)
+    db.new_timeseries(img_id, new_c, area_in_full_json, czi_name)
+    return(area_in_fulltime)
+
+works
+
+
+fixed drop_table to not hang
+cur = conn.cursor(buffered = True)
+atexit.register(lambda: (cur.close(), conn.close()))
+
+
+04.08.
+
+gui input methods QSpinBox for int
+i.e. self.curr_radius = qwid.QSpinBox()
+
+works:
+self.curr_radius = qwid.QSpinBox()
+self.curr_radius.setValue(3)
+radius = self.curr_radius.value()
+
+sometimes needed sometimes not
+
+
+06.08.
+
+docker compose
+mysql needs
+    ports: 
+      - "3307:3306" #  lists with -
+correct?
+need it to get/load torch
+
+for coords.img_coords_list()
+cpu to old?
+model.to('cpu')
+in_tile = model(curr_tile, device='cpu')
+works
+
+
+
+
+need print in read_areas in gui
+in regular read_areas.timespan_ -funcs
+
+in timespan_area
+print('area ', coordis, ' : ', area_in_time)
+
+
+
+
+
+single_area
+
+IndexError: list index out of range
+
+
+
+
+
+
+
+
+
+in load_images
+ProgrammingError: 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '%s' at line 2
+pic_0032
+pic_0032
+pic_0032
+pic_0050
+pic_0050
+pic_0050
+
+    def load_imgs(self):
+        self.img_name_list = []
+        img_list = db.img_names_by_czi(self.curr_czi)
+        for row in img_list:
+            self.img_name_list.append(row[0])
+        self.func_img_list.clear()
+        self.func_tile_list.clear()
+        self.func_point_list.clear()
+        self.func_img_list.addItems(self.img_name_list)
+        self.func_img_list.activated.connect(self.load_curr_img)
+        
+    def load_curr_img(self):    
+        self.curr_img = self.func_img_list.currentText()
+        print(self.curr_img)
+        
+triggrs multiple
+
+
+
+
+
+timespan_image
+for coordis in coords_by_img:
+        for c in coordis:
+        works
+
+works if given right c, id
+
+
+coords_from_image(51)
+Out[214]: 
+[(226, 474),
+
+
+need
+for img_id in img_id_list:
+
+for img_id in img_id_list:
+    print(img_id)
+    print(db.coords_from_image(img_id-69))
+
+somehow want the id of first
+made by img_id_list of list_imgs in main
+
+needs a img_id - len()
+
+times_area = timespan_image(coords_by_img[timi], img_list, radius, img_id - len(coords_by_img), timespan, labels)
+works
+
+
+timespan_area
+for t in range(img_id-timediff, img_id+timediff+1)
+	area_in_t = read_area(coordis, radius, img_list[t])
+
+t can be too high if img_id = max
+
+
+alles funktioniert, muss nur richtig genutzt sein
+
+las problem: writes in /gui
+has to in path
+
+
+07.08.
+
+choose timespan in gui
+
+series_from_here(coord, img_id)
+timeseries_of_coord(coord, img_list, radius, img_id, czi_name)
+
+    def fulltime_area_gui(self):
+        coord = self.curr_point
+        img_id = self.curr_img_id
+        
+        series_point = db.series_from_here(coord, img_id)
+        self.curr_series = series_point
+        return
+
+    def fulltime_img_gui(self):
+        img_id = self.curr_img_id
+
+        series_img = db.series_from_img(img_id)
+        self.curr_series = series_img
+        return
+
+    def fulltime_czi_gui(self):
+        czi_name = self.curr_czi
+
+        series_czi = db.series_from_czi(czi_name)
+        self.curr_series = series_czi
+        return
+
+
+give plot
+like display_channels
+
+for img in display_images:
+        plt.figure(n)
+        plt.imshow(img, cmap='gray')
+        plt.title(czi_name + ' / channel ' + str(n+1))
+        plt.axis('off')
+        plt.show(block=False)
+        n+=1
+
+need coords as name
+same index?
+
+
+plt.figure()
+coordis = db.coords_from_image(img_id)
+series = series_from_img(img_id)
+times = np.arange(1, len(coordis))
+for i in range(len(coordis)):
+	plt.plot(series[i], label = coordis[i])
+	plt.
+plt.legend()
+plt.show()
+
+problem img_id need diff channels
+coordis: channel 2
+series: channel 1
+
+would need an img_here
+czi_name, channel, img_name
+
+self.get_img_id
+
+
+
+
+
+
+
+in main
+
+coords_by_img = []
+    
+for img in range(len(results_imgs)):
+full_img_coords = []
+for tile in range(len(results_imgs[img])):
+    tile_coords = results_imgs[img][tile][1]
+    full_img_coords = full_img_coords + list(tile_coords)
+img_coords_sorted = sorted(full_img_coords, key=lambda full_img_coords : full_img_coords[1])
+coords_by_img.append(img_coords_sorted)
+
+# cut doubles
+for img in coords_by_img:       # ==in range 67
+for c in range(len(img) - 1, 0, -1):       # c = any coord_pair
+    if img[c][0] in range(img[c-1][0]-50,img[c-1][0]+50) and img[c][1] in range(img[c-1][1]-50,img[c-1][1]+50):
+        del(img[c])
+
+imgarr_look = list(czi_part[0, 0, :, (int(read_channel)-1), 0, :, ])
+img_list_look, img_id_list = list_imgs(tiem, imgarr_look, czi_name, czi_id, look_channel)
+
+radius = int(radius)
+timeseries = read_areas.area_fulltime_czi(coords_by_img, img_list_look, radius, img_id_list, czi_name)
+
+
+
+
+def timespan_area(coordis, img_list, radius, img_id, timespan):       # fo specific occurence
+    area_in_time = []
+    timediff = int(timespan/2)
+    # time_here = 0
+    # while True:
+    for t in range(img_id-timediff, img_id+timediff+1):         # +1 to get 2 over t, python is weird
+        try:
+            area_in_t = read_area(coordis, radius, img_list[t])
+            area_in_time.append(float(np.mean(list(area_in_t))))
+        except IndexError:
+            break
+    print('area in ', coordis, ' : ' , area_in_time)            
+    return(area_in_time)
+
+cant work with img_id
+
+
+
+
+
+
+changes:
+
+new_img now takes time as position in czi
+
+try timeseries gui
+def fulltime_area_gui(self):
+coord = self.curr_point
+img_id = self.curr_img_id
+
+series_point = db.series_from_here(coord, img_id)
+self.curr_series = series_point
+return
+
+img_id read/look parallel as global self.values
+def timespan_area_gui(self):
+        self.get_img_id_read()
+        img_id_read = self.curr_img_id_read()
+        self.get_img_id_look()
+        img_id_look = self.curr_img_id_look()
+        radius = self.curr_radius.value()
+        time = db.get_img_time(img_id_read)
+        timespan = self.curr_timespan.value()
+        channel = self.curr_look_channel
+        coords = self.curr_point
+
+        czi_here = asczi.CziFile(str(self.czi_path))
+        czi_part, _ = czi_here.read_image()
+        imgarr_all = czi_part[0, 0, :, channel, 0, :, ]
+        
+        img_list = []
+        
+        for img in imgarr_all:
+            img_list.append(img)
+        
+        coords_area = read_areas.timespan_area(coords, img_list, radius, time, timespan)
+        self.detected_coords = coords_area
+        return
+
+
+
+
+
+img_id_list = None
+
+
+
+
+
+
+
+
+
+
+
+clean_rows = []
+    for l in rows:
+        int_row = ast.literal_eval(l[0])
+        clean_rows.append(int_row)     
+    conn.commit()
+    return clean_rows
+
+
+
+    def get_img_id_read(self):
+        curr_czi = self.curr_czi
+        channel = self.choose_read_channel.text()
+        curr_img = self.curr_img
+        img_tuple = tuple([curr_czi, channel, curr_img])
+        print(img_tuple)
+        curr_img_id = db.get_img_id(img_tuple)
+        self.curr_img_id_read = curr_img_id
+
+    def get_img_id_look(self):
+        curr_czi = self.curr_czi
+        channel = self.choose_look_channel.text()
+        curr_img = self.curr_img
+        img_tuple = tuple([curr_czi, channel, curr_img])
+        print(img_tuple)
+        curr_img_id = db.get_img_id(img_tuple)
+        self.curr_img_id_look = curr_img_id  
+works
+
+
+
+
+timeseries works, timespan doesnt
+
+def timeseries_of_coord(coord, img_list, radius, img_id, czi_name):
+    new_c = []
+    for n in coord:
+        new_c.append(int(n))
+    area_in_fulltime = []
+    for t in range(len(img_list)):
+        area_in_time = read_area(new_c, radius, img_list[t])
+        area_to_add = np.mean(area_in_time)
+        area_in_fulltime.append(float(area_to_add))
+    area_in_full_json = json.dumps(area_in_fulltime)
+    db.new_timeseries(img_id, new_c, area_in_full_json, czi_name)
+    return(area_in_fulltime)
+    
+    
+def timespan_area(coordis, img_list, radius, timepoint, timespan):       # fo specific occurence
+    area_in_time = []
+    timediff = int(timespan/2)
+    # time_here = 0
+    # while True:
+    for t in range(timepoint-timediff, timepoint+timediff+1):         # +1 to get 2 over t, python is weird
+        try:
+            area_in_t = read_area(coordis, radius, img_list[t])
+            area_in_time.append(float(np.mean(list(area_in_t))))
+        except IndexError:
+            break
+    print('area in ', coordis, ' : ' , area_in_time)            
+    return(area_in_time)
+    
+
+for t in range(timepoint-timediff, timepoint+timediff+1):
+is wrong
+
+timepoint has to be in len(czi)
+
+area works
+
+problem in timespan img
+problem could be: picked random nums
