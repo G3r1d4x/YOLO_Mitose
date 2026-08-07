@@ -2,6 +2,7 @@ import mysql.connector
 import time
 import csv
 import atexit
+import ast
 
 x = 0
 while True:
@@ -120,13 +121,14 @@ def get_czis_id(czi_name):      # czi_name is from choose_czi
 #%% for images
 
 
-def new_img(img_name, channel, czi_name, czi_id):
+def new_img(img_name, channel, timepoint, czi_name, czi_id):
     czi_name = str(czi_name)
     img_name = str(img_name)
     cur.execute("""
     CREATE TABLE IF NOT EXISTS images (
         img_id INT AUTO_INCREMENT PRIMARY KEY,
         img_name VARCHAR(255),
+        timepoint INT,
         czi_id INT,
         czi_name VARCHAR(255),
         channel INT,
@@ -140,9 +142,10 @@ def new_img(img_name, channel, czi_name, czi_id):
     if row is None:
         cur.execute("""INSERT INTO images (img_name, 
                     channel, 
+                    timepoint,
                     czi_name, 
                     czi_id) 
-                    VALUES (%s, %s, %s, %s)""", (str(img_name), int(channel), str(czi_name), str(czi_id)))
+                    VALUES (%s, %s, %s, %s, %s)""", (str(img_name), int(channel), int(timepoint), str(czi_name), str(czi_id)))
         conn.commit()
         img_id = cur.lastrowid
     else:
@@ -169,7 +172,7 @@ def set_img_czi_name(img_id, czi_name):                     # tile part of image
 def look_imgs_list():
     cur.execute("SELECT * FROM images ORDER BY img_id ASC")
     result = cur.fetchall()
-    print('id, name, czi_id, czi_name, channel')
+    print('id, name, timepoint, czi_id, czi_name, channel')
     for row in result:
         print(row)
     conn.commit()
@@ -256,6 +259,13 @@ def get_img_channel(img_id):           # img_here = choose_img = tuple
     conn.commit()
     results = cur.fetchall()
     return results[0][0]
+
+def get_img_time(img_id):           # img_here = choose_img = tuple
+    cur.execute("""SELECT timepoint FROM images
+                WHERE img_id = %s """, (img_id, ))
+    conn.commit()
+    results = cur.fetchall()
+    return results[0][0]
     
 def img_ids_by_czi(czi_name):
     query = """
@@ -266,8 +276,49 @@ def img_ids_by_czi(czi_name):
     cur.execute(query, (czi_name,))
     rows = list(cur.fetchall())         # list of tupels
     rows.sort()                     # sorts by x
+    clean_rows = []
+    for l in rows:
+        clean_rows.append(l[0])
     conn.commit()
-    return rows
+    return clean_rows
+
+def img_ids_by_channel(czi_name, read_channel):
+    query = """
+        SELECT img_id
+        FROM images i
+        WHERE czi_name = %s AND channel = %s;
+    """
+    cur.execute(query, (czi_name, read_channel))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    clean_rows = []
+    for l in rows:
+        clean_rows.append(l[0])
+    conn.commit()
+    return clean_rows
+
+def img_id_by_channel_time(czi_name, read_channel, timepoint):
+    query = """
+        SELECT img_id
+        FROM images i
+        WHERE czi_name = %s AND channel = %s AND timepoint = %s;
+    """
+    cur.execute(query, (czi_name, read_channel, timepoint))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    clean_rows = []
+    for l in rows:
+        clean_rows.append(l[0])
+    id_here = clean_rows[0]-1
+    return(id_here)
+
+def coords_by_image(czi_name, read_channel):
+    img_ids = img_ids_by_channel(czi_name, read_channel)
+    coords_by_ids = []
+    for idi in img_ids:
+        coords_by_ids.append(coords_from_image(idi))
+    return coords_by_ids
+    
 
 def img_names_by_czi(czi_name):
     query = """
@@ -622,8 +673,12 @@ def series_from_czi(czi_name):
     cur.execute(query, (czi_name, ))
     rows = list(cur.fetchall())     
     rows.sort()                     
+    clean_rows = []
+    for l in rows:
+        int_row = ast.literal_eval(l[0])
+        clean_rows.append(int_row)     
     conn.commit()
-    return rows
+    return clean_rows
 
 def series_from_img(img_id):
     query = """
@@ -633,9 +688,13 @@ def series_from_img(img_id):
     """
     cur.execute(query, (img_id, ))
     rows = list(cur.fetchall())      
-    rows.sort()                     
+    rows.sort()  
+    clean_rows = []
+    for l in rows:
+        int_row = ast.literal_eval(l[0])
+        clean_rows.append(int_row)                   
     conn.commit()
-    return rows
+    return clean_rows
 
 def series_from_here(coord, img_id):
     query = """
