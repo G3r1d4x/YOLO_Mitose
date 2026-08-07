@@ -2,6 +2,7 @@ import mysql.connector
 import time
 import csv
 import atexit
+import ast
 
 x = 0
 while True:
@@ -57,10 +58,16 @@ def new_czi(czi_name):
     	czi_name VARCHAR(255) UNIQUE
     )
     ''')
-    conn.commit()                                     # for czis
-    cur.execute("INSERT INTO czis (czi_name) VALUES (%s)", (str(czi_name),))  # mby need if not in ...
     conn.commit()
-    return cur.lastrowid
+    cur.execute("SELECT czi_id FROM czis WHERE czi_name=%s", (czi_name,))
+    row = cur.fetchone()
+    if row is None:
+        cur.execute("INSERT INTO czis (czi_name) VALUES (%s)", (czi_name,))
+        conn.commit()
+        czi_id = cur.lastrowid
+    else:
+        czi_id = row[0]
+    return(czi_id)
 
 def set_czi_name(czi_id, name):
     cur.execute("UPDATE czis SET czi_name=%s WHERE czi_id=%s", (name, czi_id))
@@ -114,13 +121,14 @@ def get_czis_id(czi_name):      # czi_name is from choose_czi
 #%% for images
 
 
-def new_img(img_name, channel, czi_name, czi_id):
+def new_img(img_name, channel, time, czi_name, czi_id):
     czi_name = str(czi_name)
     img_name = str(img_name)
     cur.execute("""
     CREATE TABLE IF NOT EXISTS images (
         img_id INT AUTO_INCREMENT PRIMARY KEY,
         img_name VARCHAR(255),
+        time INT,
         czi_id INT,
         czi_name VARCHAR(255),
         channel INT,
@@ -129,16 +137,21 @@ def new_img(img_name, channel, czi_name, czi_id):
     )
     """)
     conn.commit()   # UNIQUE (img_name, channel, czi_name),
-    try:
+    cur.execute("SELECT img_id FROM images WHERE img_name = %s AND channel = %s AND czi_id = %s", (img_name, channel, czi_id))
+    row = cur.fetchone()
+    if row is None:
         cur.execute("""INSERT INTO images (img_name, 
                     channel, 
+                    time,
                     czi_name, 
                     czi_id) 
-                    VALUES (%s, %s, %s, %s)""", (str(img_name), int(channel), str(czi_name), str(czi_id)))
+                    VALUES (%s, %s, %s, %s, %s)""", (str(img_name), int(channel), int(time), str(czi_name), str(czi_id)))
         conn.commit()
-    except mysql.connector.errors.DatabaseError:
-        return
-    return cur.lastrowid
+        img_id = cur.lastrowid
+    else:
+        img_id = row[0]
+    return(img_id)
+
 
 def set_img_name(img_id, name):
     cur.execute("UPDATE images SET img_name=%s WHERE img_id=%s", (name, img_id))
@@ -159,7 +172,7 @@ def set_img_czi_name(img_id, czi_name):                     # tile part of image
 def look_imgs_list():
     cur.execute("SELECT * FROM images ORDER BY img_id ASC")
     result = cur.fetchall()
-    print('id, name, czi_id, czi_name, channel')
+    print('id, name, time, czi_id, czi_name, channel')
     for row in result:
         print(row)
     conn.commit()
@@ -242,10 +255,17 @@ def get_img_id(img_here):           # img_here = choose_img = tuple
 
 def get_img_channel(img_id):           # img_here = choose_img = tuple
     cur.execute("""SELECT channel FROM images
-                WHERE img_id=%s """)
+                WHERE img_id = %s """, (img_id, ))
     conn.commit()
     results = cur.fetchall()
-    return results
+    return results[0][0]
+
+def get_img_time(img_id):           # img_here = choose_img = tuple
+    cur.execute("""SELECT time FROM images
+                WHERE img_id = %s """, (img_id, ))
+    conn.commit()
+    results = cur.fetchall()
+    return results[0][0]
     
 def img_ids_by_czi(czi_name):
     query = """
@@ -256,8 +276,11 @@ def img_ids_by_czi(czi_name):
     cur.execute(query, (czi_name,))
     rows = list(cur.fetchall())         # list of tupels
     rows.sort()                     # sorts by x
+    clean_rows = []
+    for l in rows:
+        clean_rows.append(l[0])
     conn.commit()
-    return rows
+    return clean_rows
 
 def img_names_by_czi(czi_name):
     query = """
@@ -288,13 +311,22 @@ def new_tile(tile_name, x0, y0, channel, img_id):
     )
     """)
     conn.commit()
-    cur.execute("""INSERT INTO tiles (tile_name, 
-                x0, 
-                y0, 
-                channel, 
-                img_id) 
-                VALUES (%s, %s, %s, %s, %s)""", (str(tile_name), x0, y0, channel, img_id))
-    conn.commit()
+    cur.execute("SELECT tile_id FROM tiles WHERE tile_name = %s AND channel = %s AND img_id = %s", (tile_name, channel, img_id))
+    row = cur.fetchone()
+    if row is None:
+        cur.execute("""INSERT INTO tiles (tile_name, 
+                    x0, 
+                    y0, 
+                    channel, 
+                    img_id) 
+                    VALUES (%s, %s, %s, %s, %s)""", (str(tile_name), x0, y0, channel, img_id))
+        conn.commit()
+        tile_id = cur.lastrowid
+    else:
+        tile_id = row[0]
+    return(tile_id)
+
+    
     return cur.lastrowid
 
 def set_x_tile(tile_id, x0):          # maybe add to create new
@@ -346,7 +378,7 @@ def get_tile_id(tile_name, img_id, channel):
     cur.execute(query, (tile_name, img_id, channel))
     conn.commit()
     tile_id = cur.fetchall()
-    return tile_id
+    return tile_id[0][0]
     
 # coords from tile from spec image
 def get_coords_from_image_tile(tile_name, img_id):          # gives x0, y0
@@ -414,27 +446,34 @@ def get_tile_coords(img_id):
 
 # 18.03.2026
 
-def new_point(img_id, coords, point_type):          # tupel from get_coords()
+def new_point(img_id, coords, point_type, czi_name):          # tupel from get_coords()
     xp = coords[0]
     yp = coords[1]
     cur.execute("""
     CREATE TABLE IF NOT EXISTS points (
         point_id INT AUTO_INCREMENT PRIMARY KEY,
         point_type VARCHAR(255),
+        czi_name VARCHAR(255),
         xp INT,
         yp INT,
         img_id INT,
-        FOREIGN KEY (img_id) REFERENCES images(img_id)
-    )
-    """)
-    conn.commit()                  # UNIQUE (xp, yp, img_id),
-    cur.execute("""INSERT INTO points (xp, 
-                yp, 
-                img_id, 
-                point_type) 
-                VALUES (%s, %s, %s, %s)""", (xp, yp, img_id, point_type))
+        FOREIGN KEY (img_id) REFERENCES images(img_id))""")
     conn.commit()
-    return cur.lastrowid
+    cur.execute("SELECT point_id FROM points WHERE xp = %s AND yp = %s AND img_id = %s AND czi_name = %s", (xp, yp, img_id, czi_name))
+    row = cur.fetchone()
+    if row is None:
+        cur.execute("""INSERT INTO points (xp, 
+                    yp, 
+                    img_id, 
+                    point_type,
+                    czi_name) 
+                    VALUES (%s, %s, %s, %s, %s)""", (xp, yp, img_id, point_type, czi_name))
+        conn.commit()
+        point_id = cur.lastrowid
+    else:
+        point_id = row[0]
+    return(point_id)
+
 
 def set_x_point(point_id, xp):          # maybe add to create new
     cur.execute("UPDATE points SET xp=%s WHERE point_id=%s", (xp, point_id))
@@ -569,15 +608,22 @@ def new_timeseries(img_id, coords, series, czi_name):
         yp INT,
         series JSON,
         FOREIGN KEY (img_id) REFERENCES images(img_id))""")
-    conn.commit()                  # UNIQUE (xp, yp, img_id),
-    cur.execute("""INSERT INTO timeseries (xp, 
-                yp, 
-                img_id, 
-                series, 
-                czi_name) 
-                VALUES (%s, %s, %s, %s, %s)""", (xp, yp, img_id, series, czi_name))
     conn.commit()
-    return cur.lastrowid
+    cur.execute("SELECT series_id FROM timeseries WHERE xp = %s AND yp = %s AND img_id = %s AND czi_name = %s", (xp, yp, img_id, czi_name))
+    row = cur.fetchone()
+    if row is None:
+        cur.execute("""INSERT INTO timeseries (xp, 
+                    yp, 
+                    img_id, 
+                    series, 
+                    czi_name) 
+                    VALUES (%s, %s, %s, %s, %s)""", (xp, yp, img_id, series, czi_name))
+        conn.commit()
+        series_id = cur.lastrowid
+    else:
+        series_id = row[0]
+    return(series_id)
+
 
 
 def series_from_czi(czi_name):
@@ -589,8 +635,12 @@ def series_from_czi(czi_name):
     cur.execute(query, (czi_name, ))
     rows = list(cur.fetchall())     
     rows.sort()                     
+    clean_rows = []
+    for l in rows:
+        int_row = ast.literal_eval(l[0])
+        clean_rows.append(int_row)     
     conn.commit()
-    return rows
+    return clean_rows
 
 def series_from_img(img_id):
     query = """
@@ -600,9 +650,13 @@ def series_from_img(img_id):
     """
     cur.execute(query, (img_id, ))
     rows = list(cur.fetchall())      
-    rows.sort()                     
+    rows.sort()  
+    clean_rows = []
+    for l in rows:
+        int_row = ast.literal_eval(l[0])
+        clean_rows.append(int_row)                   
     conn.commit()
-    return rows
+    return clean_rows
 
 def series_from_here(coord, img_id):
     query = """
