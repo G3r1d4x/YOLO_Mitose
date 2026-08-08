@@ -270,7 +270,7 @@ def get_img_time(img_id):           # img_here = choose_img = tuple
 def img_ids_by_czi(czi_name):
     query = """
         SELECT img_id
-        FROM images i
+        FROM images
         WHERE czi_name = %s AND channel = 1;
     """
     cur.execute(query, (czi_name,))
@@ -285,7 +285,7 @@ def img_ids_by_czi(czi_name):
 def img_ids_by_channel(czi_name, read_channel):
     query = """
         SELECT img_id
-        FROM images i
+        FROM images
         WHERE czi_name = %s AND channel = %s;
     """
     cur.execute(query, (czi_name, read_channel))
@@ -300,7 +300,7 @@ def img_ids_by_channel(czi_name, read_channel):
 def img_id_by_channel_time(czi_name, read_channel, timepoint):
     query = """
         SELECT img_id
-        FROM images i
+        FROM images
         WHERE czi_name = %s AND channel = %s AND timepoint = %s;
     """
     cur.execute(query, (czi_name, read_channel, timepoint))
@@ -495,17 +495,20 @@ def new_point(img_id, coords, point_type, czi_name):          # tupel from get_c
         xp INT,
         yp INT,
         img_id INT,
+        timepoint INT,
         FOREIGN KEY (img_id) REFERENCES images(img_id))""")
     conn.commit()
     cur.execute("SELECT point_id FROM points WHERE xp = %s AND yp = %s AND img_id = %s AND czi_name = %s", (xp, yp, img_id, czi_name))
+    timepoint = get_img_time(img_id)
     row = cur.fetchone()
     if row is None:
         cur.execute("""INSERT INTO points (xp, 
                     yp, 
                     img_id, 
                     point_type,
-                    czi_name) 
-                    VALUES (%s, %s, %s, %s, %s)""", (xp, yp, img_id, point_type, czi_name))
+                    czi_name,
+                    timepoint) 
+                    VALUES (%s, %s, %s, %s, %s, %s)""", (xp, yp, img_id, point_type, czi_name, timepoint))
         conn.commit()
         point_id = cur.lastrowid
     else:
@@ -532,7 +535,18 @@ def set_point_img(point_id, img_id):                     # tile part of image
 
 # def points_by_tile(tile_id):
     
-    
+def coords_of_point(point_id):
+    query = """
+        SELECT xp, yp
+        FROM points
+        WHERE point_id = %s;
+    """
+    cur.execute(query, (point_id,))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    rows_once = list(dict.fromkeys(rows))[0]
+    conn.commit()
+    return rows_once
 
 def coords_from_image(img_id):
     query = """
@@ -601,13 +615,26 @@ def type_of_point(coord, img_id):
     result = cur.fetchall()
     conn.commit()
     return result#[0][0]
+
+
+def time_of_event(coord, czi_name):
+    query = """
+            SELECT img_id
+            FROM points
+            WHERE czi_name = %s AND xp = %s AND yp = %s;
+        """
+    cur.execute(query, (czi_name, int(coord[0]), int(coord[1])))
+    img_id = cur.fetchall()[0][0]
+    conn.commit()
+    event_time = get_img_time(img_id)
+    return(event_time)
     
 
 def look_points_list():
     cur.execute("SELECT * FROM points")
     conn.commit()
     result = cur.fetchall()
-    print('id, type, x, y, img_id')
+    print('id, type, x, y, img_id, time')
     for row in result:
         print(row)
         
@@ -704,9 +731,13 @@ def series_from_here(coord, img_id):
         WHERE s.xp = %s AND s.yp = %s AND s.img_id = %s;
     """
     cur.execute(query, (int(coord[0]), int(coord[1]), int(img_id)))
-    result = cur.fetchall()
+    row = list(cur.fetchall())      
+    row.sort()  
+    clean_row = []
+    for l in row:
+        clean_row = ast.literal_eval(l[0])                 
     conn.commit()
-    return result
+    return clean_row
 
 
 def look_series_list():
