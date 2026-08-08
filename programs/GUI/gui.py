@@ -504,15 +504,15 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.get_img_id_read()
         img_id = self.curr_img_id_read
         coord_list = db.coords_from_image(img_id)
-        point_list = []
-        for c in coord_list:
-            point_list.append(str(c))
         self.img_id_display.setText(str(self.curr_img_id_read))
-        self.point_list = point_list
         self.func_point_list.clear()
-        self.func_point_list.addItems(self.point_list)
-        for row in self.point_list:
-            print(row)
+        for c in coord_list:
+            self.func_point_list.addItem(str(c), userData = c)
+        self.func_point_list.activated.connect(self.load_curr_coords)
+
+    def load_curr_coords(self):    
+        self.curr_point = self.func_point_list.currentData()
+        print(self.curr_point)
 
     def points_in_tile(self):
         img_id = self.curr_img_id_read
@@ -825,12 +825,14 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
     def fulltime_area_gui(self):
+        self.get_img_id_look()
         coord = self.curr_point
         img_id = self.curr_img_id_look
         
         series_point = db.series_from_here(coord, img_id)
         self.curr_series = series_point
         return
+
 
     def fulltime_img_gui(self):
         img_id = self.curr_img_id_look
@@ -865,7 +867,13 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         return
 
 
-
+    def plot_series_gui(self):
+        coord = self.curr_point
+        img_id = self.curr_img_id_look
+        czi_name = self.curr_czi
+        
+        read_areas.plot_area(coord, img_id, czi_name)
+        return
 
 
     def start_chosen(self):
@@ -912,6 +920,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             
         elif chosen_func == 'timeseries point':
             self.fulltime_area_gui()         # needs new coords
+            self.plot_series_gui()
 
         elif chosen_func == 'Full function':
             self.full_func_gui()
