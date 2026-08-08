@@ -1,7 +1,7 @@
 import numpy as np
 import programs.databases.database as db
 import json
-
+import matplotlib.pyplot as plt
 
 #%% functions
 
@@ -203,6 +203,39 @@ def area_fulltime_czi(img_list, radius, img_id_list, czi_name, read_channel):
     return(all_timeseries)
 
 
+
+def plot_series(coord, img_id, czi_name):
+    series = db.series_from_here(coord, img_id)
+    point = db.time_of_event(coord, czi_name)
+    
+    plt.plot(series)
+    plt.vlines(point, ymin = min(series), ymax = max(series), colors = 'r')
+
+
+def plot_area(coord, img_id, czi_name):    
+    plt.figure()
+    plt.xlabel('time')
+    plt.ylabel('grey values')
+
+    plot_series(coord, img_id, czi_name)
+
+
+def plot_image(img_id, czi_name, read_channel, look_channel):
+    plt.figure()
+    plt.xlabel('time')
+    plt.ylabel('grey values')
+    timepoint = db.get_img_time(img_id)
+    read_id = db.img_id_by_channel_time(czi_name, read_channel, timepoint)
+    look_id = db.img_id_by_channel_time(czi_name, look_channel, timepoint)    
+    coordis = db.coords_from_image(read_id)  # needs id read
+    for c in coordis:
+        plot_series(c, look_id, czi_name)    # id look
+
+# def plot_czi(coords_by_img, czi_name):
+    # plt.figure()
+    # plt.xlabel('time')
+    # plt.ylabel('grey values')
+    
 
 
 
