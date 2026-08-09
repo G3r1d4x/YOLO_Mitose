@@ -24,7 +24,7 @@ def give_coords(results, need_conf, class_labels, img_id, coords_start, czi_name
                    mh = y2 - h/2 + y0
                    coords_box.append(int(mh))
                    coords_all.append(np.array(coords_box))     # array for later + tile_start
-   
+    
                    db.new_point(img_id, coords_box, str(label), czi_name)
      
                         
@@ -56,7 +56,8 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
                 curr_name = tile_basics[t][0]
                 coords_start = np.array(tile_basics[t][1])      # arrays to eays + with coords
                 
-                in_tile = model(curr_tile)
+                model.to('cpu')
+                in_tile = model(curr_tile, device = 'cpu')
 
                 tile_coords = give_coords(in_tile, need_conf, class_labels, img_id, coords_start, czi_name)
 
