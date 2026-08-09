@@ -76,7 +76,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_point = None
         self.curr_confi = 51
         self.radius_now = 2
-        self.time_now = 67
         self.timespan_now = 3
         self.filename = None
         self.class_labels = ['apoptosis', 'mitosis']
@@ -191,7 +190,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
         self.curr_confi = qwid.QSpinBox()
         self.curr_radius = qwid.QSpinBox()
-        self.curr_time = qwid.QSpinBox()
         self.curr_timespan = qwid.QSpinBox()
         
 
@@ -231,13 +229,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.layoutOR.addWidget(radius_input, 8, 0)
         self.layoutOR.addWidget(self.curr_radius, 8, 1)
         
-        time_input = qwid.QLabel('Time :')
-        self.layoutOR.addWidget(time_input, 9, 0)
-        self.layoutOR.addWidget(self.curr_time, 9, 1)
-        
+    
         timespan_input = qwid.QLabel('Timespan :')
-        self.layoutOR.addWidget(timespan_input, 10, 0)
-        self.layoutOR.addWidget(self.curr_timespan, 10, 1)
+        self.layoutOR.addWidget(timespan_input, 9, 0)
+        self.layoutOR.addWidget(self.curr_timespan, 9, 1)
         
         
         # show_radius = qwid.QLabel(f'Radius : ' + str(self.radius_now))
@@ -390,17 +385,17 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.channel_choice()
             
         elif chosen_data == 7:
-            print('Choose CZI, Channel, label, radius, time, timespan')
+            print('Choose CZI, Channel, label, radius, timespan')
             self.browse_czi()
             self.channel_choice()
         
         elif chosen_data == 8:
-            print('Choose CZI, Channel, Image, label, radius, time, timespan')
+            print('Choose CZI, Channel, Image, label, radius, timespan')
             self.browse_czi()
             self.channel_choice()
             
         elif chosen_data == 9:
-            print('Choose CZI , Channel, label, radius, time, timespan, coords')
+            print('Choose CZI , Channel, label, radius, timespan, coords')
             self.browse_czi()
             self.channel_choice()
             
@@ -599,13 +594,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
     def input_radius(self):
         # self.radius_now = None
         self.radius_now = int(self.curr_radius.text())
-
-    def store_time(self, time_in):
-        self.time_here = time_in
-
-    def input_time(self):
-        # self.time_now = None
-        self.time_now = int(self.curr_time) #.value())
         
     def store_timespan(self, timespan_in):
         self.timespan_here = timespan_in
@@ -872,7 +860,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         img_id = self.curr_img_id_look
         czi_name = self.curr_czi
         
-        read_areas.plot_area(coord, img_id, czi_name)
+        read_areas.plot_sreies_area(coord, img_id, czi_name)
         return
 
 
