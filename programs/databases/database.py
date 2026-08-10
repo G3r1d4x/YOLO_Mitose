@@ -75,17 +75,20 @@ def get_metadata(czi_here):
     num_channels = int(czi_meta.find('.//SizeC').text)
     num_slides = int(czi_meta.find('.//SizeT').text)
     
-    return(num_channels, num_slides, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s)
+    duration = frametime * num_slides
+    
+    return(num_channels, num_slides, duration, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s)
 
 
 def new_czi(czi_name, czi_here):     
-    num_channels, num_slides, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s = get_metadata(czi_here)
+    num_channels, num_slides, duration, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s = get_metadata(czi_here)
     cur.execute('''
     CREATE TABLE IF NOT EXISTS czis (
     	czi_id INT AUTO_INCREMENT PRIMARY KEY,
     	czi_name VARCHAR(255) UNIQUE,
     	num_channels INT,
     	num_slides INT,
+    duration FLOAT,
     	size_x INT,
     	size_y INT,
     	px_dist_x FLOAT,
@@ -100,7 +103,7 @@ def new_czi(czi_name, czi_here):
     cur.execute("SELECT czi_id FROM czis WHERE czi_name=%s", (czi_name,))
     row = cur.fetchone()
     if row is None:
-        cur.execute("INSERT INTO czis (czi_name, num_channels, num_slides, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", (czi_name, num_channels, num_slides, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s))
+        cur.execute("INSERT INTO czis (czi_name, num_channels, num_slides, duration, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", (czi_name, num_channels, num_slides, duration, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s))
 
 def set_czi_name(czi_id, name):
     cur.execute("UPDATE czis SET czi_name=%s WHERE czi_id=%s", (name, czi_id))
