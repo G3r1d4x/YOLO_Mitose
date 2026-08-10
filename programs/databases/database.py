@@ -51,27 +51,81 @@ def all_db_csv(save_path):
 
 #%% for czis
 
-def new_czi(czi_name):     
+def get_metadata(czi_here):
+    czi_meta = czi_here.meta
+    
+    date_time = czi_meta.find('.//AcquisitionDateAndTime').text
+    day_time = date_time.split('T')
+    day = day_time[0]
+    h_min_s = day_time[1][:-1]
+    
+    frame_time = czi_meta.find('.//FrameTime').text
+    frametime = float(frame_time)
+    
+    px_time = czi_meta.find('.//PixelTime').text
+    pxtime = float(px_time)
+    
+    px_dist = czi_meta.find('.//CameraPixelDistance').text
+    px_dist = px_dist.split(',')
+    px_dist_x = float(px_dist[0])
+    px_dist_y = float(px_dist[1])
+    
+    size_x = int(czi_meta.find('.//SizeX').text)
+    size_y = int(czi_meta.find('.//SizeY').text)
+    num_channels = int(czi_meta.find('.//SizeC').text)
+    num_slides = int(czi_meta.find('.//SizeT').text)
+    
+    duration = frametime * num_slides
+    
+    return(num_channels, num_slides, duration, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s)
+
+
+def new_czi(czi_name, czi_here):     
+    num_channels, num_slides, duration, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s = get_metadata(czi_here)
     cur.execute('''
     CREATE TABLE IF NOT EXISTS czis (
     	czi_id INT AUTO_INCREMENT PRIMARY KEY,
-    	czi_name VARCHAR(255) UNIQUE
+    	czi_name VARCHAR(255) UNIQUE,
+    	num_channels INT,
+    	num_slides INT,
+        duration FLOAT,
+    	size_x INT,
+    	size_y INT,
+    	px_dist_x FLOAT,
+    	px_dist_y FLOAT,
+    	frametime FLOAT,
+    	pxtime FLOAT,
+    	day VARCHAR(255),
+    	h_min_s VARCHAR(255)
     )
     ''')
     conn.commit()
     cur.execute("SELECT czi_id FROM czis WHERE czi_name=%s", (czi_name,))
     row = cur.fetchone()
     if row is None:
-        cur.execute("INSERT INTO czis (czi_name) VALUES (%s)", (czi_name,))
-        conn.commit()
-        czi_id = cur.lastrowid
-    else:
-        czi_id = row[0]
-    return(czi_id)
+        cur.execute("""INSERT INTO czis 
+                    (czi_name, num_channels, num_slides, duration, size_x, size_y, 
+                     px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s) 
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""", 
+                    (czi_name, num_channels, num_slides, duration, size_x, size_y, px_dist_x, px_dist_y, float(frametime), float(pxtime), day, h_min_s))
 
 def set_czi_name(czi_id, name):
     cur.execute("UPDATE czis SET czi_name=%s WHERE czi_id=%s", (name, czi_id))
     conn.commit()
+
+
+def get_czis_id(czi_name):      # czi_name is from choose_czi
+    cur.execute("SELECT czi_id FROM czis WHERE czi_name=%s", (czi_name, ))
+    conn.commit()
+    result = cur.fetchall()
+    return int(result[0][0])
+    
+def czi_frametime(czi_name):
+    cur.execute("SELECT frametime FROM czis WHERE czi_name=%s", (czi_name, ))
+    conn.commit()
+    result = cur.fetchall()
+    return result[0][0]
+
 
 def look_czis_list():
     cur.execute("SELECT * FROM czis ORDER BY czi_id ASC")
@@ -106,15 +160,6 @@ def choose_czi():
     n = int(input('Which czi-file? '))
     
     return(result[n-1][0])          # returns name in str
-
-def get_czis_id(czi_name):      # czi_name is from choose_czi
-    cur.execute("SELECT czi_id FROM czis WHERE czi_name=%s", (czi_name, ))
-    conn.commit()
-    result = cur.fetchall()
-    return int(result[0][0])
-    
-
-
 
 
 
@@ -265,7 +310,8 @@ def get_img_time(img_id):           # img_here = choose_img = tuple
                 WHERE img_id = %s """, (img_id, ))
     conn.commit()
     results = cur.fetchall()
-    return results[0][0]
+    timepoint = (results[0][0] + 1)
+    return timepoint
     
 def img_ids_by_czi(czi_name):
     query = """
