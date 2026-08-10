@@ -51,23 +51,56 @@ def all_db_csv(save_path):
 
 #%% for czis
 
-def new_czi(czi_name):     
+def get_metadata(czi_here):
+    czi_meta = czi_here.meta
+    
+    date_time = czi_meta.find('.//AcquisitionDateAndTime').text
+    day_time = date_time.split('T')
+    day = day_time[0]
+    h_min_s = day_time[1][:-1]
+    
+    frame_time = czi_meta.find('.//FrameTime').text
+    frametime = float(frame_time)
+    
+    px_time = czi_meta.find('.//PixelTime').text
+    pxtime = float(px_time)
+    
+    px_dist = czi_meta.find('.//CameraPixelDistance').text
+    px_dist = px_dist.split(',')
+    px_dist_x = float(px_dist[0])
+    px_dist_y = float(px_dist[1])
+    
+    size_x = int(czi_meta.find('.//SizeX').text)
+    size_y = int(czi_meta.find('.//SizeY').text)
+    num_channels = int(czi_meta.find('.//SizeC').text)
+    num_slides = int(czi_meta.find('.//SizeT').text)
+    
+    return(num_channels, num_slides, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s)
+
+
+def new_czi(czi_name, czi_here):     
+    num_channels, num_slides, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s = get_metadata(czi_here)
     cur.execute('''
     CREATE TABLE IF NOT EXISTS czis (
     	czi_id INT AUTO_INCREMENT PRIMARY KEY,
-    	czi_name VARCHAR(255) UNIQUE
+    	czi_name VARCHAR(255) UNIQUE,
+    	num_channels INT,
+    	num_slides INT,
+    	size_x INT,
+    	size_y INT,
+    	px_dist_x FLOAT,
+    	px_dist_y FLOAT,
+    	frametime FLOAT,
+    	pxtime FLOAT,
+    	day VARCHAR(255),
+    	h_min_s VARCHAR(255)
     )
     ''')
     conn.commit()
     cur.execute("SELECT czi_id FROM czis WHERE czi_name=%s", (czi_name,))
     row = cur.fetchone()
     if row is None:
-        cur.execute("INSERT INTO czis (czi_name) VALUES (%s)", (czi_name,))
-        conn.commit()
-        czi_id = cur.lastrowid
-    else:
-        czi_id = row[0]
-    return(czi_id)
+        cur.execute("INSERT INTO czis (czi_name, num_channels, num_slides, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", (czi_name, num_channels, num_slides, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s))
 
 def set_czi_name(czi_id, name):
     cur.execute("UPDATE czis SET czi_name=%s WHERE czi_id=%s", (name, czi_id))
@@ -121,14 +154,14 @@ def get_czis_id(czi_name):      # czi_name is from choose_czi
 #%% for images
 
 
-def new_img(img_name, channel, time, czi_name, czi_id):
+def new_img(img_name, channel, timepoint, czi_name, czi_id):
     czi_name = str(czi_name)
     img_name = str(img_name)
     cur.execute("""
     CREATE TABLE IF NOT EXISTS images (
         img_id INT AUTO_INCREMENT PRIMARY KEY,
         img_name VARCHAR(255),
-        time INT,
+        timepoint INT,
         czi_id INT,
         czi_name VARCHAR(255),
         channel INT,
@@ -142,10 +175,10 @@ def new_img(img_name, channel, time, czi_name, czi_id):
     if row is None:
         cur.execute("""INSERT INTO images (img_name, 
                     channel, 
-                    time,
+                    timepoint,
                     czi_name, 
                     czi_id) 
-                    VALUES (%s, %s, %s, %s, %s)""", (str(img_name), int(channel), int(time), str(czi_name), str(czi_id)))
+                    VALUES (%s, %s, %s, %s, %s)""", (str(img_name), int(channel), int(timepoint), str(czi_name), str(czi_id)))
         conn.commit()
         img_id = cur.lastrowid
     else:
@@ -172,7 +205,7 @@ def set_img_czi_name(img_id, czi_name):                     # tile part of image
 def look_imgs_list():
     cur.execute("SELECT * FROM images ORDER BY img_id ASC")
     result = cur.fetchall()
-    print('id, name, time, czi_id, czi_name, channel')
+    print('id, name, timepoint, czi_id, czi_name, channel')
     for row in result:
         print(row)
     conn.commit()
@@ -261,7 +294,7 @@ def get_img_channel(img_id):           # img_here = choose_img = tuple
     return results[0][0]
 
 def get_img_time(img_id):           # img_here = choose_img = tuple
-    cur.execute("""SELECT time FROM images
+    cur.execute("""SELECT timepoint FROM images
                 WHERE img_id = %s """, (img_id, ))
     conn.commit()
     results = cur.fetchall()
@@ -270,7 +303,7 @@ def get_img_time(img_id):           # img_here = choose_img = tuple
 def img_ids_by_czi(czi_name):
     query = """
         SELECT img_id
-        FROM images i
+        FROM images
         WHERE czi_name = %s AND channel = 1;
     """
     cur.execute(query, (czi_name,))
@@ -281,6 +314,44 @@ def img_ids_by_czi(czi_name):
         clean_rows.append(l[0])
     conn.commit()
     return clean_rows
+
+def img_ids_by_channel(czi_name, read_channel):
+    query = """
+        SELECT img_id
+        FROM images
+        WHERE czi_name = %s AND channel = %s;
+    """
+    cur.execute(query, (czi_name, read_channel))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    clean_rows = []
+    for l in rows:
+        clean_rows.append(l[0])
+    conn.commit()
+    return clean_rows
+
+def img_id_by_channel_time(czi_name, read_channel, timepoint):
+    query = """
+        SELECT img_id
+        FROM images
+        WHERE czi_name = %s AND channel = %s AND timepoint = %s;
+    """
+    cur.execute(query, (czi_name, read_channel, timepoint))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    clean_rows = []
+    for l in rows:
+        clean_rows.append(l[0])
+    id_here = clean_rows[0]-1
+    return(id_here)
+
+def coords_by_image(czi_name, read_channel):
+    img_ids = img_ids_by_channel(czi_name, read_channel)
+    coords_by_ids = []
+    for idi in img_ids:
+        coords_by_ids.append(coords_from_image(idi))
+    return coords_by_ids
+    
 
 def img_names_by_czi(czi_name):
     query = """
@@ -457,17 +528,20 @@ def new_point(img_id, coords, point_type, czi_name):          # tupel from get_c
         xp INT,
         yp INT,
         img_id INT,
+        timepoint INT,
         FOREIGN KEY (img_id) REFERENCES images(img_id))""")
     conn.commit()
     cur.execute("SELECT point_id FROM points WHERE xp = %s AND yp = %s AND img_id = %s AND czi_name = %s", (xp, yp, img_id, czi_name))
+    timepoint = get_img_time(img_id)
     row = cur.fetchone()
     if row is None:
         cur.execute("""INSERT INTO points (xp, 
                     yp, 
                     img_id, 
                     point_type,
-                    czi_name) 
-                    VALUES (%s, %s, %s, %s, %s)""", (xp, yp, img_id, point_type, czi_name))
+                    czi_name,
+                    timepoint) 
+                    VALUES (%s, %s, %s, %s, %s, %s)""", (xp, yp, img_id, point_type, czi_name, timepoint))
         conn.commit()
         point_id = cur.lastrowid
     else:
@@ -494,7 +568,18 @@ def set_point_img(point_id, img_id):                     # tile part of image
 
 # def points_by_tile(tile_id):
     
-    
+def coords_of_point(point_id):
+    query = """
+        SELECT xp, yp
+        FROM points
+        WHERE point_id = %s;
+    """
+    cur.execute(query, (point_id,))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    rows_once = list(dict.fromkeys(rows))[0]
+    conn.commit()
+    return rows_once
 
 def coords_from_image(img_id):
     query = """
@@ -563,13 +648,26 @@ def type_of_point(coord, img_id):
     result = cur.fetchall()
     conn.commit()
     return result#[0][0]
+
+
+def time_of_event(coord, czi_name):
+    query = """
+            SELECT img_id
+            FROM points
+            WHERE czi_name = %s AND xp = %s AND yp = %s;
+        """
+    cur.execute(query, (czi_name, int(coord[0]), int(coord[1])))
+    img_id = cur.fetchall()[0][0]
+    conn.commit()
+    event_time = get_img_time(img_id)
+    return(event_time)
     
 
 def look_points_list():
     cur.execute("SELECT * FROM points")
     conn.commit()
     result = cur.fetchall()
-    print('id, type, x, y, img_id')
+    print('id, type, x, y, img_id, time')
     for row in result:
         print(row)
         
@@ -666,9 +764,13 @@ def series_from_here(coord, img_id):
         WHERE s.xp = %s AND s.yp = %s AND s.img_id = %s;
     """
     cur.execute(query, (int(coord[0]), int(coord[1]), int(img_id)))
-    result = cur.fetchall()
+    row = list(cur.fetchall())      
+    row.sort()  
+    clean_row = []
+    for l in row:
+        clean_row = ast.literal_eval(l[0])                 
     conn.commit()
-    return result
+    return clean_row
 
 
 def look_series_list():
