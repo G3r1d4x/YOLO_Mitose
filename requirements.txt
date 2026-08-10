@@ -1,0 +1,15 @@
+PyQt5
+ultralytics
+torch
+numpy
+aicspylibczi
+czifile
+pathlib
+sqlite3
+os
+opencv
+PIL
+sqlite3	
+math
+sys
+matplotlib
