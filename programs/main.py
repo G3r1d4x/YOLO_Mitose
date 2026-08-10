@@ -746,7 +746,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     czi_here = asczi.CziFile(str(czi_path))
     
     try:
-        db.new_czi(czi_name)
+        db.new_czi(czi_name, czi_here)
         
     except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError):
         print('already saved czi')
@@ -825,7 +825,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     img_list_look, img_id_looks = list_imgs(tiem, imgarr_look, czi_name, czi_id, look_channel)
 
     radius = int(radius)
-    timeseries = read_areas.area_fulltime_czi(coords_by_img, img_list_look, radius, img_id_looks, czi_name)
+    timeseries = read_areas.area_fulltime_czi(img_list_look, radius, img_id_looks, czi_name, read_channel)
 
     csv_name = str('timeseries_' + czi_name[:-4] + '.csv')
     # np.savetxt(csv_name, timeseries, delimiter=';', fmt='%.2f')
