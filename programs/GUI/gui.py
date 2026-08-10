@@ -68,6 +68,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_read_channel = 2
         self.curr_look_channel = 1
         self.curr_img = None
+        self.curr_time = None
         self.curr_img_id_read = None
         self.curr_img_id_look = None
         self.curr_tile = None
@@ -290,21 +291,27 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.img_id_display.setReadOnly(True)
         self.layoutUR.addWidget(self.img_id_display, 2, 1)
         
+        time_text = qwid.QLabel('Time in s : ')
+        self.layoutUR.addWidget(time_text, 3, 0)
+        self.time_display = qwid.QLineEdit()
+        self.time_display.setReadOnly(True)
+        self.layoutUR.addWidget(self.time_display, 3, 1)
+        
         tile_id_text = qwid.QLabel('Current Tile ID : ')
-        self.layoutUR.addWidget(tile_id_text, 3, 0)
+        self.layoutUR.addWidget(tile_id_text, 4, 0)
         self.tile_id_display = qwid.QLineEdit()
         self.tile_id_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.tile_id_display, 3, 1)
+        self.layoutUR.addWidget(self.tile_id_display, 4, 1)
         
         modelname_text = qwid.QLabel('Current yolo model : ')
-        self.layoutUR.addWidget(modelname_text, 4, 0)
+        self.layoutUR.addWidget(modelname_text, 5, 0)
         self.modelname_display = qwid.QLineEdit()
         self.modelname_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.modelname_display, 4, 1)
+        self.layoutUR.addWidget(self.modelname_display, 5, 1)
 
         self.start_button = qwid.QPushButton('Start')      # open czi directory
         self.start_button.clicked.connect(self.start_chosen)
-        self.layoutUR.addWidget(self.start_button, 5, 1)
+        self.layoutUR.addWidget(self.start_button, 6, 1)
         
         self.layoutbase.addLayout(self.layoutUR, 1, 1)
         
@@ -443,9 +450,21 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.func_img_list.addItems(self.img_name_list)
         self.func_img_list.activated.connect(self.load_curr_img)
         
+        
     def load_curr_img(self):    
         self.curr_img = self.func_img_list.currentText()
+        curr_czi = self.curr_czi
+        channel = self.choose_read_channel.text()
+        curr_img = self.curr_img
+        img_tuple = tuple([curr_czi, channel, curr_img])
+        self.curr_img_id_read = db.get_img_id(img_tuple)
+        id_in_czi = float(db.get_img_time(self.curr_img_id_read))
+        frame_time = float(db.czi_frametime(self.curr_czi))
+        self.curr_time = float(id_in_czi * frame_time)
+        self.img_id_display.setText(str(self.curr_img_id_read))
+        self.time_display.setText(str(self.curr_time))
         print(self.curr_img)
+        print('time of tile : ', self.curr_time)
 
 
     def get_img_id_read(self):
@@ -860,7 +879,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         img_id = self.curr_img_id_look
         czi_name = self.curr_czi
         
-        read_areas.plot_sreies_area(coord, img_id, czi_name)
+        read_areas.plot_series_area(coord, img_id, czi_name)
         return
 
 
