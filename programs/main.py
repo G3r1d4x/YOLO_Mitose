@@ -746,7 +746,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     czi_here = asczi.CziFile(str(czi_path))
     
     try:
-        db.new_czi(czi_name)
+        db.new_czi(czi_name, czi_here)
         
     except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError):
         print('already saved czi')
