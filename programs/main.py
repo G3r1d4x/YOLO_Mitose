@@ -833,10 +833,20 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     # for german | . to , | , to ;
     with open(path/csv_name, 'w', newline = '', encoding = 'utf-8-sig') as w:
         writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
+        writer.writerow(['coordinates', 'grey values'])
         for coord, row in zip(coords_of_all, timeseries):
             point_coord = " ".join(str(int(c)) for c in coord)
             german_row = [f'{x:.2f}'.replace('.', ',') for x in row]
             writer.writerow([point_coord] + german_row)
+    
+    csv_point_name = 'timeseries_' + czi_name + '_events.csv'
+    with open(path/csv_point_name, 'w', newline = '', encoding = 'utf-8-sig') as w:
+        writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
+        writer.writerow(['point id', 'time', 'type', 'coordinates'])
+        point_list = db.points_for_list()
+        for point in point_list:
+            writer.writerow(point)
+            
     
     print('saved ', csv_name)
 
