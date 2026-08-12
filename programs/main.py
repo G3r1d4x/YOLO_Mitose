@@ -827,20 +827,29 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     radius = int(radius)
     timeseries = read_areas.area_fulltime_czi(img_list_look, radius, img_id_looks, czi_name, read_channel)
 
-    csv_name = str('timeseries_' + czi_name[:-4] + '.csv')
-    # np.savetxt(csv_name, timeseries, delimiter=';', fmt='%.2f')
+    csv_name_base = str(path/('timeseries_' + czi_name[:-4] + '_'))
     
-    # for german | . to , | , to ;
-    with open(path/csv_name, 'w', newline = '', encoding = 'utf-8-sig') as w:
+    csv_name_values = csv_name_base + 'values' + '.csv'
+    with open(csv_name_values, 'w', newline = '', encoding = 'utf-8-sig') as w:
         writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
+        writer.writerow(['coordinates', 'grey values'])
         for coord, row in zip(coords_of_all, timeseries):
-            point_coord = " ".join(str(int(c)) for c in coord)
-            german_row = [f'{x:.2f}'.replace('.', ',') for x in row]
-            writer.writerow([point_coord] + german_row)
+            german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
+            writer.writerow([coord[0] , coord[1] , german_row])
     
-    print('saved ', csv_name)
+    
+    csv_name_data = csv_name_base + 'point_data' + '.csv'
+    with open(csv_name_data, 'w', newline = '', encoding = 'utf-8-sig') as w:
+        writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
+        writer.writerow(['point id', 'type', 'coordinates', 'time'])
+        point_list = db.points_for_list()
+        for point in point_list:
+            writer.writerow(point)
+            
+    
+    print('saved ', czi_name)
 
-    db.all_db_csv(data_path)
+    # db.all_db_csv(data_path)
     return(timeseries)
 
 
