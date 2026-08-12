@@ -28,6 +28,7 @@ import programs.pic_split.pic_split as pic_split
 # import programs.coords.coords as coords
 import programs.read_areas.read_areas as read_areas
 
+# for the pop out windows Go to Tools >> Preferences >> IPython console >> Graphics >> Backend:Inline, change "Inline" to "Automatic", click "OK"
 
 #%% for console
 
@@ -95,6 +96,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.layoutUL = qwid.QGridLayout()       # down left, show image
         self.layoutUR = qwid.QGridLayout()       # down right, show image
 
+        self.lines = qwid.QLabel(150 * '-')
         
         # up left
 
@@ -163,6 +165,19 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         point_text_2 = qwid.QLabel('Choose Coordinates :')
         self.layoutOL.addWidget(point_text_2, 10, 0)
         self.layoutOL.addWidget(self.func_point_list, 10, 1)
+        
+        
+        # self.layoutOL.addWidget(self.lines, 11, 1)
+        self.layoutOL.addWidget(qwid.QLabel(''), 11, 0)
+        
+        self.reset_button = qwid.QPushButton('Reset Databases')      # open czi directory
+        self.reset_button.clicked.connect(self.reset_data)
+        self.layoutOL.addWidget(self.reset_button, 12, 1)
+        
+        self.layoutOL.addWidget(qwid.QLabel(''), 13, 0)
+        
+        
+        
         
         self.layoutbase.addLayout(self.layoutOL, 0, 0)
         
@@ -534,6 +549,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         for row in points_here:
             print(row)
 
+
+
+    def reset_data(self):
+        db.reset_tables()
 
 
     def compare_channels(self):
