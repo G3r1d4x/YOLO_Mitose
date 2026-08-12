@@ -1,6 +1,7 @@
 import mysql.connector
 import time
 import csv
+
 import atexit
 import ast
 
@@ -130,7 +131,7 @@ def czi_frametime(czi_name):
 def look_czis_list():
     cur.execute("SELECT * FROM czis ORDER BY czi_id ASC")
     result = cur.fetchall()
-    print('id, name')
+    print('id, name, channels, slides, duration, sizes, sizes pixel, frametime, px time, day, time on day')
     for row in result:
         print(row)
     conn.commit()
@@ -579,7 +580,17 @@ def set_point_img(point_id, img_id):                     # tile part of image
     conn.commit()
 
 
-# def points_by_tile(tile_id):
+def get_point_id(coord, img_id):
+    query = """
+        SELECT p.point_id
+        FROM points p
+        JOIN images i ON p.img_id = i.img_id
+        WHERE p.xp = %s AND p.yp = %s AND p.img_id = %s;
+    """
+    cur.execute(query, (int(coord[0]), int(coord[1]), int(img_id)))
+    result = cur.fetchall()
+    conn.commit()
+    return result[0][0]
     
 def coords_of_point(point_id):
     query = """
@@ -637,11 +648,9 @@ def point_type_list():
 
 def points_by_type(label):
     query = """
-        SELECT i.czi_name, p.img_id, p.xp, p.yp
-        FROM points p
-        JOIN images i ON p.img_id = i.img_id
-        WHERE p.point_type = %s
-        ORDER BY p.img_id ASC;
+        SELECT czi_name, img_id, xp, yp
+        WHERE point_type = %s
+        ORDER BY img_id ASC;
     """
     cur.execute(query, (label,))
     rows = list(cur.fetchall())         # list of tupels
@@ -652,18 +661,29 @@ def points_by_type(label):
 
 def type_of_point(coord, img_id):
     query = """
-        SELECT p.point_type
-        FROM points p
-        JOIN images i ON p.img_id = i.img_id
-        WHERE p.xp = %s AND p.yp = %s AND p.img_id = %s;
+        SELECT point_type
+        FROM points 
+        WHERE xp = %s AND yp = %s AND img_id = %s;
     """
     cur.execute(query, (int(coord[0]), int(coord[1]), int(img_id)))
-    result = cur.fetchall()
+    result = cur.fetchall()[0][0]
     conn.commit()
-    return result#[0][0]
+    return result
 
 
 def time_of_event(coord, czi_name):
+    query = """
+            SELECT timepoint
+            FROM points
+            WHERE czi_name = %s AND xp = %s AND yp = %s;
+        """
+    cur.execute(query, (czi_name, int(coord[0]), int(coord[1])))
+    timepoint = cur.fetchall()[0][0]
+    conn.commit()
+    return(timepoint)
+
+
+def img_id_of_event(coord, czi_name):
     query = """
             SELECT img_id
             FROM points
@@ -672,14 +692,33 @@ def time_of_event(coord, czi_name):
     cur.execute(query, (czi_name, int(coord[0]), int(coord[1])))
     img_id = cur.fetchall()[0][0]
     conn.commit()
-    event_time = get_img_time(img_id)
-    return(event_time)
+    return(img_id)
+
+
+def points_for_list():
+    cur.execute("SELECT point_id, point_type FROM points")
+    ids = cur.fetchall()
+    cur.execute("SELECT xp, yp FROM points")
+    coordis = cur.fetchall()
+    cur.execute("SELECT timepoint FROM points")
+    times = cur.fetchall()
+    x_coords = []
+    y_coords = []
+    for c in coordis:
+    	x_coords.append(c[0])
+    	y_coords.append(c[1]) 
     
+    all_points = []
+    for i in range(len(ids)):
+        full_point = list(ids[i]) + [x_coords[i]] + [y_coords[i]] + list(times[i])
+        all_points.append(list(full_point))
+    return(all_points)
+
 
 def look_points_list():
     cur.execute("SELECT * FROM points")
-    conn.commit()
     result = cur.fetchall()
+    conn.commit()
     print('id, type, x, y, img_id, time')
     for row in result:
         print(row)
