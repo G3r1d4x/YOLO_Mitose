@@ -57,7 +57,7 @@ base = ['', 'Full function', 'Reference czi', 'Look at images']
 
 read_funcs = ['czi to coords', 'save_czi', 'read_czi', 'rgb_split', 'pic_split', 'coords'] 
 
-look_funcs = ['areas of czi', 'areas of image', 'single area', 'points by type', 'timeseries czi', 'timeseries images', 'timeseries point']
+look_funcs = ['single area', 'areas of image', 'areas of czi', 'points by type', 'timeseries point', 'timeseries images', 'timeseries czi']
 
 class MainWindow(qwid.QMainWindow):     # to start window and use functions on self
     def __init__(self, choosings):     # start
@@ -341,7 +341,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_confi.setValue(51)
         self.curr_radius.setValue(3)
         self.curr_timespan.setValue(3)
-        self.modelname_display = 'model61.pt'
+        # self.modelname_display = 'model61.pt'
 
         # final layout
 
@@ -373,6 +373,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             
         elif chosen_func == 'Full function':
             self.browse_czi()
+            self.channel_choice()
             self.sub_func_list.addItem('Full function')
             
             
@@ -615,6 +616,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.full_path = Path(self.model_path)
             self.modelname = str(self.full_path.name)          # gives 'name.czi'
             self.modelname_display.setText(self.modelname)        # displays on right side
+            self
             # self.func_data_list.clicked.connect(self.compare_channels)
 
 
@@ -755,7 +757,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         read_channel = self.curr_read_channel
         look_channel = self.curr_look_channel
         confi = int(self.curr_confi.text())
-        modelname = str(self.modelname_display)
+        modelname = self.modelname
         train_name = 'yolo_models/' + modelname
         train_path = data_path/train_name
         model = YOLO(train_path)
@@ -780,19 +782,19 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         radius = self.curr_radius.value()
         timi = db.get_img_time(img_id_read)
         timespan = self.curr_timespan.value()
-        channel = self.curr_look_channel
+        look_channel = self.curr_look_channel
         coords = self.curr_point
 
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
-        imgarr_all = czi_part[0, 0, :, channel, 0, :, ]
+        imgarr_all = czi_part[0, 0, :, look_channel, 0, :, ]
         
         img_list = []
         
         for img in imgarr_all:
             img_list.append(img)
         
-        coords_area = read_areas.timespan_area(coords, img_list, radius, timi, timespan)
+        coords_area = read_areas.timespan_area_both(coords, img_list, radius, timi, timespan)
         self.detected_coords = coords_area
         return
         
@@ -805,7 +807,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         radius = self.curr_radius.value()
         timepoint = db.get_img_time(img_id_read)
         timespan = self.curr_timespan.value()
-        channel = self.curr_look_channel
         labels = self.class_labels
         czi_name = self.curr_czi
 
@@ -813,7 +814,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
-        imgarr_all = czi_part[0, 0, :, channel, 0, :, ]
+        imgarr_all = czi_part[0, 0, :, look_channel, 0, :, ]
         
         img_list = []
         
@@ -881,7 +882,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         read_channel = self.curr_read_channel
         look_channel = self.curr_look_channel
         confi = int(self.curr_confi.text())
-        modelname = str(self.modelname_display)
+        modelname = self.modelname_display
         train_name = 'yolo_models/' + modelname
         train_path = data_path/train_name
         model = YOLO(train_path)
@@ -889,16 +890,18 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         radius = self.curr_radius.value()
         timespan = self.curr_timespan.value()
  
-        main.czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan)
+        main.mult_czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan)
         return
 
 
     def plot_series_gui(self):
         coord = self.curr_point
-        img_id = self.curr_img_id_look
         czi_name = self.curr_czi
+        read_channel = self.curr_read_channel
+        look_channel = self.curr_look_channel
+        timepoint = db.time_of_event(coord, czi_name)
         
-        read_areas.plot_series_area(coord, img_id, czi_name)
+        read_areas.plot_series(coord, czi_name, read_channel, look_channel, timepoint)
         return
 
 
