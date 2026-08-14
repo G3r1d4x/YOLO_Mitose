@@ -550,7 +550,7 @@ def get_tile_coords(img_id):
 
 # 18.03.2026
 
-def new_point(img_id, coords, point_type, czi_name):          # tupel from get_coords()
+def new_point(img_id, coords, point_type, czi_name, modelname):          # tupel from get_coords()
     xp = coords[0]
     yp = coords[1]
     cur.execute("""
@@ -562,6 +562,7 @@ def new_point(img_id, coords, point_type, czi_name):          # tupel from get_c
         yp INT,
         img_id INT,
         timepoint INT,
+        model VARCHAR(255),
         FOREIGN KEY (img_id) REFERENCES images(img_id))""")
     conn.commit()
     cur.execute("SELECT point_id FROM points WHERE xp = %s AND yp = %s AND img_id = %s AND czi_name = %s", (xp, yp, img_id, czi_name))
@@ -573,8 +574,9 @@ def new_point(img_id, coords, point_type, czi_name):          # tupel from get_c
                     img_id, 
                     point_type,
                     czi_name,
-                    timepoint) 
-                    VALUES (%s, %s, %s, %s, %s, %s)""", (xp, yp, img_id, point_type, czi_name, timepoint))
+                    timepoint,
+                    model) 
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)""", (xp, yp, img_id, point_type, czi_name, timepoint, modelname))
         conn.commit()
         point_id = cur.lastrowid
     else:
