@@ -344,13 +344,13 @@ def img_ids_by_channel(czi_name, read_channel):
     conn.commit()
     return clean_rows
 
-def img_id_channel_time(czi_name, channel_name, timepoint):
+def img_id_by_channel_time(czi_name, read_channel, timepoint):
     query = """
         SELECT img_id
         FROM images
         WHERE czi_name = %s AND channel = %s AND timepoint = %s;
     """
-    cur.execute(query, (czi_name, channel_name, timepoint))
+    cur.execute(query, (czi_name, read_channel, timepoint))
     rows = list(cur.fetchall())         # list of tupels
     rows.sort()                     # sorts by x
     clean_rows = []
@@ -358,25 +358,6 @@ def img_id_channel_time(czi_name, channel_name, timepoint):
         clean_rows.append(l[0])
     id_here = clean_rows[0]-1
     return(id_here)
-
-# def img_id_look_channel(czi_name, look_channel, timepoint):
-#     query = """
-#         SELECT img_id
-#         FROM images
-#         WHERE czi_name = %s AND channel = %s AND timepoint = %s;
-#     """
-#     cur.execute(query, (czi_name, look_channel, timepoint))
-#     rows = list(cur.fetchall())         # list of tupels
-#     rows.sort()                     # sorts by x
-#     clean_rows = []
-#     for l in rows:
-#         clean_rows.append(l[0])
-#     id_here = clean_rows[0]-1
-#     return(id_here)
-
-
-
-
 
 def coords_by_image(czi_name, read_channel):
     img_ids = img_ids_by_channel(czi_name, read_channel)
@@ -550,7 +531,7 @@ def get_tile_coords(img_id):
 
 # 18.03.2026
 
-def new_point(img_id, coords, point_type, czi_name, modelname):          # tupel from get_coords()
+def new_point(img_id, coords, point_type, czi_name):          # tupel from get_coords()
     xp = coords[0]
     yp = coords[1]
     cur.execute("""
@@ -562,7 +543,6 @@ def new_point(img_id, coords, point_type, czi_name, modelname):          # tupel
         yp INT,
         img_id INT,
         timepoint INT,
-        model VARCHAR(255),
         FOREIGN KEY (img_id) REFERENCES images(img_id))""")
     conn.commit()
     cur.execute("SELECT point_id FROM points WHERE xp = %s AND yp = %s AND img_id = %s AND czi_name = %s", (xp, yp, img_id, czi_name))
@@ -574,9 +554,8 @@ def new_point(img_id, coords, point_type, czi_name, modelname):          # tupel
                     img_id, 
                     point_type,
                     czi_name,
-                    timepoint,
-                    model) 
-                    VALUES (%s, %s, %s, %s, %s, %s, %s)""", (xp, yp, img_id, point_type, czi_name, timepoint, modelname))
+                    timepoint) 
+                    VALUES (%s, %s, %s, %s, %s, %s)""", (xp, yp, img_id, point_type, czi_name, timepoint))
         conn.commit()
         point_id = cur.lastrowid
     else:
@@ -691,20 +670,50 @@ def type_of_point(coord, img_id):
     conn.commit()
     return result
 
-def points_in_img(img_id):
+
+def time_of_event(coord, czi_name):
     query = """
-        SELECT xp, yp
-        FROM points
-        WHERE img_id = %s;
-    """
-    cur.execute(query, (img_id,))
-    rows = list(cur.fetchall())         # list of tupels
-    rows.sort()                     # sorts by x
+            SELECT timepoint
+            FROM points
+            WHERE czi_name = %s AND xp = %s AND yp = %s;
+        """
+    cur.execute(query, (czi_name, int(coord[0]), int(coord[1])))
+    timepoint = cur.fetchall()[0][0]
     conn.commit()
-    return rows
+    return(timepoint)
+
+
+def img_id_of_event(coord, czi_name):
+    query = """
+            SELECT img_id
+            FROM points
+            WHERE czi_name = %s AND xp = %s AND yp = %s;
+        """
+    cur.execute(query, (czi_name, int(coord[0]), int(coord[1])))
+    img_id = cur.fetchall()[0][0]
+    conn.commit()
+    return(img_id)
+
+
+def points_for_list():
+    cur.execute("SELECT point_id, point_type FROM points")
+    ids = cur.fetchall()
+    cur.execute("SELECT xp, yp FROM points")
+    coordis = cur.fetchall()
+    cur.execute("SELECT timepoint FROM points")
+    times = cur.fetchall()
+    x_coords = []
+    y_coords = []
+    for c in coordis:
+    	x_coords.append(c[0])
+    	y_coords.append(c[1]) 
     
-    
-    
+    all_points = []
+    for i in range(len(ids)):
+        full_point = list(ids[i]) + [x_coords[i]] + [y_coords[i]] + list(times[i])
+        all_points.append(list(full_point))
+    return(all_points)
+
 
 def time_of_event(coord, czi_name):
     query = """
@@ -795,16 +804,15 @@ def new_timeseries(img_id, coords, series, czi_name, channel_name):
         series JSON,
         FOREIGN KEY (img_id) REFERENCES images(img_id))""")
     conn.commit()
-    cur.execute("SELECT series_id FROM timeseries WHERE xp = %s AND yp = %s AND img_id = %s AND czi_name = %s AND channel_name = %s", (xp, yp, img_id, czi_name, channel_name))
+    cur.execute("SELECT series_id FROM timeseries WHERE xp = %s AND yp = %s AND img_id = %s AND czi_name = %s", (xp, yp, img_id, czi_name))
     row = cur.fetchone()
     if row is None:
         cur.execute("""INSERT INTO timeseries (xp, 
                     yp, 
                     img_id, 
                     series, 
-                    czi_name,
-                    channel_name) 
-                    VALUES (%s, %s, %s, %s, %s, %s)""", (xp, yp, img_id, series, czi_name, channel_name))
+                    czi_name) 
+                    VALUES (%s, %s, %s, %s, %s)""", (xp, yp, img_id, series, czi_name))
         conn.commit()
         series_id = cur.lastrowid
     else:
@@ -820,22 +828,6 @@ def series_from_czi(czi_name):
         WHERE czi_name = %s;
     """
     cur.execute(query, (czi_name, ))
-    rows = list(cur.fetchall())     
-    rows.sort()                     
-    clean_rows = []
-    for l in rows:
-        int_row = ast.literal_eval(l[0])
-        clean_rows.append(int_row)     
-    conn.commit()
-    return clean_rows
-
-def series_from_channel(czi_name, channel):
-    query = """
-        SELECT series
-        FROM timeseries
-        WHERE czi_name = %s AND channel_name = %s;
-    """
-    cur.execute(query, (czi_name, channel))
     rows = list(cur.fetchall())     
     rows.sort()                     
     clean_rows = []
