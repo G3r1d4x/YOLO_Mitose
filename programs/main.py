@@ -653,7 +653,7 @@ def czi_to_coords_gui(data_path, czi_name, channel, confi):
 
 
 
-def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan, czi_img_area):
+def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan, czi_img_area):
     
     czi_path = data_path/'czi_data'/str(czi_name)
     czi_here = asczi.CziFile(str(czi_path))
@@ -740,7 +740,7 @@ def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, mode
 
 
 
-def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan):
+def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan):
     
     czi_path = data_path/'czi_data'/str(czi_name)
     czi_here = asczi.CziFile(str(czi_path))
@@ -788,7 +788,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
 
     need_conf = int(confi)/100
 
-    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels, czi_name)    # needs array
+    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, modelname, need_conf, class_labels, czi_name)    # needs array
     # maybe need all_splitted again
     
     coords_by_img = []
@@ -867,10 +867,10 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     return(timeseries_look)
 
 
-def mult_czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan):
+def mult_czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan):
     czi_namelist = sorted(os.listdir(data_path/'czi_data'))
     for czi_name in czi_namelist:
         print('now reading ', czi_name)
-        czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan)
+        czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan)
         
 
