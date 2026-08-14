@@ -715,6 +715,50 @@ def points_for_list():
     return(all_points)
 
 
+def time_of_event(coord, czi_name):
+    query = """
+            SELECT timepoint
+            FROM points
+            WHERE czi_name = %s AND xp = %s AND yp = %s;
+        """
+    cur.execute(query, (czi_name, int(coord[0]), int(coord[1])))
+    timepoint = cur.fetchall()[0][0]
+    conn.commit()
+    return(timepoint)
+
+
+def img_id_of_event(coord, czi_name):
+    query = """
+            SELECT img_id
+            FROM points
+            WHERE czi_name = %s AND xp = %s AND yp = %s;
+        """
+    cur.execute(query, (czi_name, int(coord[0]), int(coord[1])))
+    img_id = cur.fetchall()[0][0]
+    conn.commit()
+    return(img_id)
+
+
+def points_for_list():
+    cur.execute("SELECT point_id, point_type FROM points")
+    ids = cur.fetchall()
+    cur.execute("SELECT xp, yp FROM points")
+    coordis = cur.fetchall()
+    cur.execute("SELECT timepoint FROM points")
+    times = cur.fetchall()
+    x_coords = []
+    y_coords = []
+    for c in coordis:
+    	x_coords.append(c[0])
+    	y_coords.append(c[1]) 
+    
+    all_points = []
+    for i in range(len(ids)):
+        full_point = list(ids[i]) + [x_coords[i]] + [y_coords[i]] + list(times[i])
+        all_points.append(list(full_point))
+    return(all_points)
+
+
 def look_points_list():
     cur.execute("SELECT * FROM points")
     result = cur.fetchall()
@@ -746,13 +790,14 @@ def points_csv(save_path):
 
 #%% for timeseries
 
-def new_timeseries(img_id, coords, series, czi_name):
+def new_timeseries(img_id, coords, series, czi_name, channel_name):
     xp = coords[0]
     yp = coords[1]
     cur.execute("""
     CREATE TABLE IF NOT EXISTS timeseries (
         series_id INT AUTO_INCREMENT PRIMARY KEY,
         czi_name VARCHAR(255), 
+        channel_name INT,
         img_id INT,
         xp INT,
         yp INT,
@@ -830,7 +875,7 @@ def look_series_list():
     conn.commit()
     result = cur.fetchall()
     for row in result:
-        print('id, czi, img_id, x, y, series')
+        print('id, czi, channel, img_id, x, y, series')
         print(row)
         
 def return_series_list():

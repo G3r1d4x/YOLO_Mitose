@@ -653,7 +653,7 @@ def czi_to_coords_gui(data_path, czi_name, channel, confi):
 
 
 
-def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan, czi_img_area):
+def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan, czi_img_area):
     
     czi_path = data_path/'czi_data'/str(czi_name)
     czi_here = asczi.CziFile(str(czi_path))
@@ -740,7 +740,7 @@ def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, mode
 
 
 
-def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan):
+def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan):
     
     czi_path = data_path/'czi_data'/str(czi_name)
     czi_here = asczi.CziFile(str(czi_path))
@@ -773,7 +773,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
             
         except mysql.connector.errors.IntegrityError:
             img = rgb_list[t]
-            img_id = img_id_list[t]
+            img_id = img_id_read[t]
             splitted, tile_coords_all = pic_split.create_image_exist(img, img_id, read_channel)
             tile_names = db.get_tiles_from_image(img_id)
             splitted_img_list.append([splitted, img_id])
@@ -852,5 +852,14 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     # db.all_db_csv(data_path)
     return(timeseries)
 
+    # db.all_db_csv(data_path)
+    return(timeseries_look)
 
+
+def mult_czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan):
+    czi_namelist = sorted(os.listdir(data_path/'czi_data'))
+    for czi_name in czi_namelist:
+        print('now reading ', czi_name)
+        czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan)
+        
 

@@ -8,7 +8,7 @@ def give_coords(results, need_conf, class_labels, img_id, coords_start, czi_name
     x0 = coords_start[0]   
     y0 = coords_start[1]
     coords_all = []
-    for r in results:
+    for r in in_tile:
         boxes = r.boxes
         for box in boxes:
             conf = math.ceil((box.conf[0] * 100)) / 100
@@ -50,7 +50,7 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
         t = 0
         for l in range(len(curr_img)):
             for c in range(len(curr_img[0])):
-                print('img', i, 'tile', l, c)
+                print('img', i+1, 'tile', l+1, c+1)
                 curr_tile = curr_img[l][c]     # needs to get tile
                 
                 curr_name = tile_basics[t][0]

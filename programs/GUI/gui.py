@@ -82,6 +82,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.filename = None
         self.class_labels = ['apoptosis', 'mitosis']
         self.modelname = 'model61.pt'
+        self.img_size = None
+        
+        self.reset_check_1 = 0
+        self.reset_check_2 = 0
 
         # set values
         
@@ -131,6 +135,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.func_point_list = qwid.QComboBox()
         self.choose_read_channel = qwid.QLineEdit()
         self.choose_look_channel = qwid.QLineEdit()
+        self.reset_checkbox_1 = qwid.QTextEdit()
+        self.reset_checkbox_2 = qwid.QTextEdit()
         
         
         self.func_list.addItems(base)      # objects to choose from        
@@ -186,8 +192,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         main_text_OR = qwid.QLabel('Value input')
         self.layoutOR.addWidget(main_text_OR, 0, 0)
-        
-        self.name_input = qwid.QLineEdit()
                 
         self.model = qwid.QPushButton('Browse models')      # open directory
         self.model.clicked.connect(self.browse_models)
@@ -224,9 +228,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.layoutOR.addWidget(model_name, 4, 0)
         self.layoutOR.addWidget(self.model, 4, 1)  
         
-        
-        
-        
+
         # input labels
         
         # write in box (3, 1), append to list, display list (4, 0), option to del all(4, 1)
@@ -235,7 +237,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.layoutOR.addWidget(self.new_label, 5, 1)
         self.layoutOR.addWidget(self.del_labels, 6, 0)    
         self.layoutOR.addWidget(self.display_labels, 6, 1)
-        
         
         confi_input = qwid.QLabel('Confidence in % :')
         self.layoutOR.addWidget(confi_input, 7, 0)
@@ -373,6 +374,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             
         elif chosen_func == 'Full function':
             self.browse_czi()
+            self.channel_choice()
             self.sub_func_list.addItem('Full function')
             
             
@@ -655,10 +657,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
     def full_czi_coord_gui(self):
         czi_name = self.curr_czi
-        read_channel = self.curr_read_channel
-        look_channel = self.curr_look_channel
+        read_channel = int(self.curr_read_channel)
+        look_channel = int(self.curr_look_channel)
         confidence = self.curr_confi.text()
-        modelname = str(self.modelname_display)
+        modelname = self.modelname_display.text()
         train_name = 'yolo_models/' + modelname
         train_path = data_path/train_name
         model = YOLO(train_path)
@@ -752,10 +754,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
     def get_area_gui(self):
         czi_name = self.curr_czi
-        read_channel = self.curr_read_channel
-        look_channel = self.curr_look_channel
+        read_channel = int(self.curr_read_channel)
+        look_channel = int(self.curr_look_channel)
         confi = int(self.curr_confi.text())
-        modelname = str(self.modelname_display)
+        modelname = self.modelname_display.text()
         train_name = 'yolo_models/' + modelname
         train_path = data_path/train_name
         model = YOLO(train_path)
@@ -785,9 +787,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
-        imgarr_all = czi_part[0, 0, :, channel, 0, :, ]
+        imgarr_all_read = czi_part[0, 0, :, read_channel-1, 0, :, :]
+        imgarr_all_look = czi_part[0, 0, :, look_channel-1, 0, :, :]
         
-        img_list = []
+        img_list_read = []
+        img_list_look = []
         
         for img in imgarr_all:
             img_list.append(img)
@@ -813,9 +817,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
-        imgarr_all = czi_part[0, 0, :, channel, 0, :, ]
+        imgarr_all_read = czi_part[0, 0, :, read_channel-1, 0, :, :]
+        imgarr_all_look = czi_part[0, 0, :, look_channel-1, 0, :, :]
         
-        img_list = []
+        img_list_read = []
+        img_list_look = []
         
         for img in imgarr_all:
             img_list.append(img)
@@ -849,6 +855,20 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         return
 
 
+    def fulltime_img_gui(self):
+        img_id = self.curr_img_id_look
+
+        series_img = db.series_from_img(img_id)
+        self.curr_series = series_img
+        return
+
+    def fulltime_czi_gui(self):
+        czi_name = self.curr_czi_look
+
+        series_czi = db.series_from_czi(czi_name)
+        self.curr_series = series_czi
+        return
+
 
     def fulltime_area_gui(self):
         self.get_img_id_look()
@@ -878,10 +898,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
     def full_func_gui(self):
         czi_name = self.curr_czi
-        read_channel = self.curr_read_channel
-        look_channel = self.curr_look_channel
+        read_channel = int(self.curr_read_channel)
+        look_channel = int(self.curr_look_channel)
         confi = int(self.curr_confi.text())
-        modelname = str(self.modelname_display)
+        modelname = self.modelname_display.text()
         train_name = 'yolo_models/' + modelname
         train_path = data_path/train_name
         model = YOLO(train_path)
@@ -892,6 +912,16 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         main.czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan)
         return
 
+        czi_here = asczi.CziFile(str(self.czi_path))
+        czi_part, _ = czi_here.read_image()
+        imgarr_all_read = czi_part[0, 0, :, read_channel-1, 0, :, :]
+        imgarr_all_look = czi_part[0, 0, :, look_channel-1, 0, :, :]
+        
+        img_list_read = []
+        img_list_look = []
+        
+        for img in imgarr_all_read:
+            img_list_read.append(img)
 
     def plot_series_gui(self):
         coord = self.curr_point
