@@ -39,7 +39,11 @@ modelname = 'model61.pt'
 train_name = 'yolo_models/' + modelname
 train_path = data_path/train_name
 model = YOLO(train_path)
-class_labels = ['apoptosis', 'mitosis']
+class_labels = []
+
+for i in range(len(model.names)):
+    class_labels.append(model.names[i])
+    
 radius = 3
 timespan = 3
 chosen_area = 'czi'
@@ -756,9 +760,9 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     imgarr_all = list(czi_part[0, 0, :, (int(read_channel)-1), 0, :, ])  # correct (69, 1557, 2290)
     czi_id = db.get_czis_id(czi_name)
     
-    img_list, img_id_list = list_imgs(tiem, imgarr_all, czi_name, czi_id, read_channel)
+    img_list_read, img_id_read = list_imgs(tiem, imgarr_all, czi_name, czi_id, read_channel)
     
-    rgb_list = rgb_split.rgb_split(img_list)    # arrays
+    rgb_list = rgb_split.rgb_split(img_list_read)    # arrays
     
     # state: large image in rgb
     
@@ -767,7 +771,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     for t in range(len(rgb_list)):
         try:
             img = rgb_list[t]
-            img_id = img_id_list[t]
+            img_id = img_id_read[t]
             splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, read_channel, img_id)
             splitted_img_list.append([splitted, img_id])       # splitted = all_splitted of img
             
@@ -788,7 +792,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
 
     need_conf = int(confi)/100
 
-    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels, czi_name)    # needs array
+    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, modelname, need_conf, class_labels, czi_name)    # needs array
     # maybe need all_splitted again
     
     coords_by_img = []
@@ -821,36 +825,47 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     # imgarr_all_look = czi_part[0, 0, :, look_channel, 0, :, ]  # correct (69, 1557, 2290)
 
     # get in csv
-    imgarr_look = list(czi_part[0, 0, :, (int(read_channel)-1), 0, :, ])
-    img_list_look, img_id_looks = list_imgs(tiem, imgarr_look, czi_name, czi_id, look_channel)
+    imgarr_look = list(czi_part[0, 0, :, (int(look_channel)-1), 0, :, ])
+    img_list_look, img_id_look = list_imgs(tiem, imgarr_look, czi_name, czi_id, look_channel)
 
     radius = int(radius)
-    timeseries = read_areas.area_fulltime_czi(img_list_look, radius, img_id_looks, czi_name, read_channel)
+    timeseries_read = read_areas.area_fulltime_czi(img_list_read, radius, img_id_read, czi_name, read_channel, read_channel)
+    timeseries_look = read_areas.area_fulltime_czi(img_list_look, radius, img_id_look, czi_name, read_channel, read_channel)
 
     csv_name_base = str(path/('timeseries_' + czi_name[:-4] + '_'))
     
-    csv_name_values = csv_name_base + 'values' + '.csv'
-    with open(csv_name_values, 'w', newline = '', encoding = 'utf-8-sig') as w:
-        writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
-        writer.writerow(['coordinates', 'grey values'])
-        for coord, row in zip(coords_of_all, timeseries):
-            german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
-            writer.writerow([coord[0] , coord[1] , german_row])
-    
+    # csv points
     
     csv_name_data = csv_name_base + 'point_data' + '.csv'
     with open(csv_name_data, 'w', newline = '', encoding = 'utf-8-sig') as w:
         writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
-        writer.writerow(['point id', 'type', 'coordinates', 'time'])
+        writer.writerow(['point id', 'type', 'coordinates','', 'time'])
         point_list = db.points_for_list()
         for point in point_list:
             writer.writerow(point)
-            
     
-    print('saved ', czi_name)
+    # csv read
+    
+    csv_name_values = csv_name_base + 'values_channel' + str(read_channel) + '.csv'
+    with open(csv_name_values, 'w', newline = '', encoding = 'utf-8-sig') as w:
+        writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
+        writer.writerow(['coordinates','', 'grey values'])
+        for coord, row in zip(coords_of_all, timeseries_read):
+            german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
+            writer.writerow([coord[0] , coord[1]] + german_row)
+    
+    # csv look
+    
+    csv_name_values = csv_name_base + 'values_channel' + str(look_channel) + '.csv'
+    with open(csv_name_values, 'w', newline = '', encoding = 'utf-8-sig') as w:
+        writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
+        writer.writerow(['coordinates','', 'grey values'])
+        for coord, row in zip(coords_of_all, timeseries_look):
+            german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
+            writer.writerow([coord[0] , coord[1]] + german_row)
+    
 
-    # db.all_db_csv(data_path)
-    return(timeseries)
+    print('saved ', czi_name)
 
     # db.all_db_csv(data_path)
     return(timeseries_look)
