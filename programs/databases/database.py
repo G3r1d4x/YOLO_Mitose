@@ -174,7 +174,7 @@ def new_img(img_name, channel, timepoint, czi_name, czi_id):
     CREATE TABLE IF NOT EXISTS images (
         img_id INT AUTO_INCREMENT PRIMARY KEY,
         img_name VARCHAR(255),
-        timepoint INT,
+        timepoint FLOAT,
         czi_id INT,
         czi_name VARCHAR(255),
         channel INT,
@@ -191,7 +191,7 @@ def new_img(img_name, channel, timepoint, czi_name, czi_id):
                     timepoint,
                     czi_name, 
                     czi_id) 
-                    VALUES (%s, %s, %s, %s, %s)""", (str(img_name), int(channel), int(timepoint), str(czi_name), str(czi_id)))
+                    VALUES (%s, %s, %s, %s, %s)""", (str(img_name), int(channel), float(timepoint), str(czi_name), str(czi_id)))
         conn.commit()
         img_id = cur.lastrowid
     else:
@@ -563,7 +563,7 @@ def new_point(img_id, coords, point_type, czi_name, modelname, confidence):     
         img_id INT,
         timepoint INT,
         model VARCHAR(255),
-        confidence INT,
+        confidence FLOAT,
         FOREIGN KEY (img_id) REFERENCES images(img_id))""")
     conn.commit()
     cur.execute("SELECT point_id FROM points WHERE xp = %s AND yp = %s AND img_id = %s AND czi_name = %s", (xp, yp, img_id, czi_name))
