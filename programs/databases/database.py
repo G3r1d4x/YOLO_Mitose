@@ -705,7 +705,16 @@ def points_in_img(img_id):
     conn.commit()
     return rows
     
-    
+def confi_of_point(coord, img_id):
+    query = """
+            SELECT confidence
+            FROM points
+            WHERE img_id = %s AND xp = %s AND yp = %s;
+        """
+    cur.execute(query, (img_id, int(coord[0]), int(coord[1])))
+    confi = cur.fetchall()[0][0]
+    conn.commit()
+    return(confi)
     
 
 def time_of_event(coord, czi_name):
@@ -733,7 +742,7 @@ def img_id_of_event(coord, czi_name):
 
 
 def points_for_list():
-    cur.execute("SELECT point_id, point_type FROM points")
+    cur.execute("SELECT point_id, point_type, confidence FROM points")
     ids = cur.fetchall()
     cur.execute("SELECT xp, yp FROM points")
     coordis = cur.fetchall()
