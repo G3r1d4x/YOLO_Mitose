@@ -803,13 +803,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         pic_split.split_directory_by_czi(take_path, save_path, channel, czi_name_here)
         print('splitting done')
 
-    def coords_gui(self):
-        czi_name_here = self.curr_czi
-        channel = str(self.choose_read_channel.text())
-        take_path = data_path/('split_data/' + czi_name_here) # + '/channel_' + channel)              # takes everything, needs specific img/czi
-        save_path = data_path/('marked_data/' + czi_name_here) # + '/channel_' + channel)      # add mkdir
-        # coords.split_directory(take_path, save_path, self.curr_read_channel, czi_name_here)
-
     def coords_of_czi_gui(self):
         czi_name = self.curr_czi
         channel = self.curr_read_channel
@@ -979,6 +972,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         class_labels = self.class_labels
         radius = self.curr_radius.value()
         timespan = self.curr_timespan.value()
+        
+        print(class_labels)
  
         main.mult_czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan)
         return
