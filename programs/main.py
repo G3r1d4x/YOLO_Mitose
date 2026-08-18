@@ -839,7 +839,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     csv_name_data = csv_name_base + 'point_data' + '.csv'
     with open(csv_name_data, 'w', newline = '', encoding = 'utf-8-sig') as w:
         writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
-        writer.writerow(['point id', 'type', 'coordinates','', 'time'])
+        writer.writerow(['point id', 'type', 'confidence', 'coordinates','', 'time'])
         point_list = db.points_for_list()
         for point in point_list:
             writer.writerow(point)
