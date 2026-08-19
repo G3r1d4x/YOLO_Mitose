@@ -4,11 +4,11 @@ import programs.databases.database as db
 
 #%% funcs
 
-def give_coords(results, need_conf, class_labels, img_id, coords_start, czi_name):           # point coords in 640x640 tiles
+def give_coords(in_tile, need_conf, class_labels, img_id, coords_start, czi_name, modelname):           # point coords in 640x640 tiles
     x0 = coords_start[0]   
     y0 = coords_start[1]
     coords_all = []
-    for r in results:
+    for r in in_tile:
         boxes = r.boxes
         for box in boxes:
             conf = math.ceil((box.conf[0] * 100)) / 100
@@ -25,7 +25,7 @@ def give_coords(results, need_conf, class_labels, img_id, coords_start, czi_name
                    coords_box.append(int(mh))
                    coords_all.append(np.array(coords_box))     # array for later + tile_start
     
-                   db.new_point(img_id, coords_box, str(label), czi_name)
+                   db.new_point(img_id, coords_box, str(label), czi_name, modelname, conf)
      
                         
     return coords_all
@@ -40,7 +40,7 @@ def give_coords(results, need_conf, class_labels, img_id, coords_start, czi_name
 
 
 
-def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels, czi_name):  # splitted_img_list == czi_tile_list
+def img_coords_list(splitted_img_list, tile_basics, model, modelname, need_conf, class_labels, czi_name):  # splitted_img_list == czi_tile_list
                                         # tile_basics = [name, coords]
     results_all = []
     for i in range(len(splitted_img_list)):  # list of all images
@@ -50,7 +50,7 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
         t = 0
         for l in range(len(curr_img)):
             for c in range(len(curr_img[0])):
-                print('img', i, 'tile', l, c)
+                print('img', i+1, 'tile', l+1, c+1)
                 curr_tile = curr_img[l][c]     # needs to get tile
                 
                 curr_name = tile_basics[t][0]
@@ -59,7 +59,7 @@ def img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labe
                 model.to('cpu')
                 in_tile = model(curr_tile, device = 'cpu')
 
-                tile_coords = give_coords(in_tile, need_conf, class_labels, img_id, coords_start, czi_name)
+                tile_coords = give_coords(in_tile, need_conf, class_labels, img_id, coords_start, czi_name, modelname)
 
                 results_img.append([curr_name, tile_coords])    # + coords_start
                 t += 1
