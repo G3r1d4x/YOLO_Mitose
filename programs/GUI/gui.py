@@ -12,7 +12,7 @@ import cv2
 # import sys
 # import mysql.connector
 import matplotlib.pyplot as plt
-
+import numpy as np
 
 path = Path(__file__).resolve().parent.parent.parent
 sys.path.append(str(path))
@@ -55,7 +55,7 @@ class text_console(qcore.QObject):
 
 base = ['', 'Full function', 'Reference czi', 'Look at images']
 
-read_funcs = ['czi to coords', 'save_czi', 'read_czi', 'rgb_split', 'pic_split', 'coords'] 
+read_funcs = ['czi to timeseries', 'czi to coords', 'save_czi', 'read_czi', 'rgb_split', 'pic_split', 'coords'] 
 
 look_funcs = ['single area', 'areas of image', 'areas of czi', 'points by type', 'timeseries point', 'timeseries images', 'timeseries czi']
 
@@ -80,7 +80,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.radius_now = 2
         self.timespan_now = 3
         self.filename = None
-        self.class_labels = ['apoptosis', 'mitosis']
+        self.class_labels = ['mitosis', 'apoptosis']
         self.modelname = 'model61.pt'
         self.img_size = None
         
@@ -384,6 +384,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.chosen_func()              # return to start, no choosing below
             
         elif chosen_func == 'Reference czi':
+            self.browse_czi()
+            self.channel_choice()
             self.sub_func_list.addItems(read_funcs)
 
         elif chosen_func == 'Look at images':
@@ -489,9 +491,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.time_display.setText(str(self.curr_time))
         print(self.curr_img)
         print('time of tile : ', self.curr_time)
+        self.show_img()
 
 
     def get_img_id_read(self):
+        self.curr_img = self.func_img_list.currentText()
         curr_czi = self.curr_czi
         channel = self.choose_read_channel.text()
         curr_img = self.curr_img
@@ -502,6 +506,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         return(curr_img_id_read)
 
     def get_img_id_look(self):
+        self.curr_img = self.func_img_list.currentText()
         curr_czi = self.curr_czi
         channel = self.choose_look_channel.text()
         curr_img = self.curr_img
@@ -594,14 +599,46 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
     def compare_channels(self):
-        czi_read.display_channels(self.curr_czi, (data_path/'czi_data/'))
-
-    def channel_choice(self):
+        czi_read.display_channels(self.curr_czi, (data_path/'czi_data/'))        
+        
+    def set_channels(self):
         self.curr_read_channel = None
+        self.curr_look_channel = None
+        self.curr_read_channel = self.choose_read_channel.text()
+        self.curr_look_channel = self.choose_look_channel.text()
+        
+    def channel_choice(self):
         self.compare_channels()
-        self.curr_read_channel = self.choose_read_channel.text()   # input
+        self.set_channels()
+    
+    def show_img(self):
+        self.set_channels()
+        curr_img = self.curr_img
+        img_id = self.curr_img_id_read
+        timepoint = db.get_img_time(img_id)
+        timepoint = int(timepoint)
+        channel = self.curr_read_channel
+        channel = int(channel)
+        czi_here = asczi.CziFile(str(self.czi_path))
+        czi_part, _ = czi_here.read_image()
+        imgarr_here = czi_part[0, 0, (timepoint-1) , (channel-1), 0, :, ]
+        
+        vmin, vmax = np.percentile(imgarr_here, [5, 95])    # no outliers
 
-    def show_point(self, timepoint, coord, img_size, channel, img_id):
+        plt.figure()
+        plt.title('channel ' + str(channel) + ' , ' + curr_img)
+        plt.imshow(imgarr_here, cmap = 'gray', vmin = vmin, vmax = vmax)
+        
+        return
+        
+
+    def show_point(self, coord, channel):
+        self.set_channels()
+        img_id = self.curr_img_id_read
+        img_size = self.img_size.text()
+        timepoint = db.get_img_time(img_id)
+        timepoint = int(timepoint)
+        channel = int(channel)
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
         imgarr_here = czi_part[0, 0, (timepoint-1) , (channel-1), 0, :, ]
@@ -612,7 +649,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         y_max = int(coord[1]) + add_width
         point_arr = imgarr_here[y_min:y_max , x_min:x_max]
         point_type = db.type_of_point(coord, img_id)
-        
         plt.figure()
         plt.xlim(0, int(img_size))
         plt.ylim(0, int(img_size))
@@ -723,6 +759,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
     # full process
 
     def full_czi_coord_gui(self):
+        self.set_channels()
         czi_name = self.curr_czi
         read_channel = int(self.curr_read_channel)
         look_channel = int(self.curr_look_channel)
@@ -734,15 +771,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         class_labels = self.class_labels
         
         self.areae = main.full_process_gui(data_path, czi_name, read_channel, look_channel, confidence, model, class_labels)
-
-
-    # show images
-    
-    def show_img(self, img_pil):
-        img = PIL.ImageQt(img_pil)
-        pixmap = qgui.QPixmap.fromImage(img)
-        self.image_label.setPixmap(pixmap)
-    
 
 
     # down left
@@ -808,11 +836,29 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         channel = self.curr_read_channel
         need_conf = int(self.curr_confi.text())
         self.coords_of_czi = main.czi_to_coords_gui(data_path, czi_name, channel, need_conf)
+        
+    def czi_to_series_gui(self):
+        self.set_channels()
+        czi_name = self.curr_czi
+        read_channel = int(self.curr_read_channel)
+        look_channel = int(self.curr_look_channel)
+        confi = int(self.curr_confi.text())
+        modelname = self.modelname_display.text()
+        train_name = 'yolo_models/' + modelname
+        train_path = data_path/train_name
+        model = YOLO(train_path)
+        class_labels = self.class_labels
+        radius = self.curr_radius.value()
+        timespan = self.curr_timespan.value()
+ 
+        main.czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan)
+        return        
 
 
 
 
     def get_area_gui(self):
+        self.set_channels()
         czi_name = self.curr_czi
         read_channel = int(self.curr_read_channel)
         look_channel = int(self.curr_look_channel)
@@ -827,7 +873,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         func_here = self.display_labels
         
         main.czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, model, class_labels, radius, timespan, func_here)
-
+        return
 
 
 
@@ -837,6 +883,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
     def timespan_area_gui(self):
+        self.set_channels()
         self.get_img_id_read()
         self.get_img_id_look()
         img_id_read = self.curr_img_id_read
@@ -863,8 +910,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         for img in imgarr_all_look:
             img_list_look.append(img)
             
-        self.show_point(timepoint, coord, img_size, read_channel, img_id_read)
-        self.show_point(timepoint, coord, img_size, look_channel, img_id_read)      # img_id_read for point type. points saved by read
+        self.show_point(coord, read_channel)
+        self.show_point(coord, look_channel)      # img_id_read for point type. points saved by read
             
         coords_area = read_areas.timespan_area_both(coord, img_list_read, img_list_look, read_channel, look_channel, radius, timepoint, timespan)
         self.detected_coords = coords_area
@@ -872,6 +919,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         
     def timespan_image_gui(self):
+        self.set_channels()
         self.get_img_id_read()
         img_id_read = self.curr_img_id_read
         img_id_look = self.curr_img_id_look
@@ -901,8 +949,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             img_list_look.append(img)
         
         for coord in coords_in_img:
-            self.show_point(timepoint, coord, img_size, read_channel, img_id_read)
-            self.show_point(timepoint, coord, img_size, look_channel, img_id_read)
+            self.show_point(coord, read_channel)
+            self.show_point(coord, look_channel)
         
         coords_img = read_areas.timespan_image(coords_in_img, timepoint, img_list_look, radius, timespan, class_labels, read_channel, look_channel, czi_name)
         self.detected_coords = coords_img
@@ -910,6 +958,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         
     def timespan_czi_gui(self):
+        self.set_channels()
         radius = self.curr_radius.value()
         timespan = self.curr_timespan.value()
         read_channel = int(self.curr_read_channel)
@@ -961,6 +1010,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
     def full_func_gui(self):
+        self.set_channels()
         czi_name = self.curr_czi
         read_channel = int(self.curr_read_channel)
         look_channel = int(self.curr_look_channel)
@@ -972,14 +1022,13 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         class_labels = self.class_labels
         radius = self.curr_radius.value()
         timespan = self.curr_timespan.value()
-        
-        print(class_labels)
  
         main.mult_czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan)
         return
 
 
     def plot_series_gui(self):
+        self.set_channels()
         czi_name = self.curr_czi
         self.get_img_id_read()
         self.get_img_id_look()
@@ -1006,8 +1055,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         for img in imgarr_all_look:
             img_list_look.append(img)
         
-        self.show_point(timepoint, coord, img_size, read_channel, img_id_read)
-        self.show_point(timepoint, coord, img_size, look_channel, img_id_read)
+        self.show_point(coord, read_channel)
+        self.show_point(coord, look_channel)
         
         read_areas.series_both(coord, img_list_read, img_list_look, read_channel, look_channel, radius, czi_name, timepoint)
         return
@@ -1015,13 +1064,20 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
     def start_chosen(self):
         chosen_func = self.sub_func_list.currentText()
-        if chosen_func == 'czi to coords':
+        if chosen_func == 'czi to timeseries':
+            self.compare_channels
+            self.coords_of_czi_gui()
+        
+        elif chosen_func == 'czi to coords':
+            self.compare_channels
             self.coords_of_czi_gui()
             
         elif chosen_func == 'read_czi':
+            self.compare_channels()
             self.czi_read_gui()
             
         elif chosen_func == 'save_czi':
+            self.compare_channels()
             self.czi_save_gui()
         
         elif chosen_func == 'rgb_split':
