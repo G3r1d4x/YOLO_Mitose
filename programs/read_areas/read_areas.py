@@ -49,18 +49,18 @@ def read_area(coordis, radius, img):     # coords = [x, y] ; use img as variable
 
 
 
-def plot_timespan(timepoint, times, area_in_time, coord):
-    plt.figure(num = 1)
-    plt.title('point ' + str(coord) + ' around ' + str(timepoint))
+def plot_timespan(timepoint, times, area_in_time, coord, channel_name):
+    plt.figure()
+    plt.title('point ' + str(coord) + ' around time ' + str(timepoint) + ', channel ' + str(channel_name))
     plt.xlabel('time')
     plt.ylabel('grey values')
     plt.plot(times, area_in_time, label = str(coord))
-    plt.vlines(timepoint, ymin = min(area_in_time), ymax = max(area_in_time), colors = 'r', linestyle = '--', linewidth = 1)   
-    plt.legend()
+    plt.vlines(timepoint, ymin = min(area_in_time), ymax = max(area_in_time), colors = 'r', linestyle = '--', linewidth = 1)
+    plt.grid(linewidth = 0.3)
 
-
-def timespan_area(coord, img_list, radius, timepoint, timespan):       # fo specific occurence
+def timespan_area(coord, img_list, radius, timepoint, timespan, channel_name):       # fo specific occurence
     area_in_time = []
+    timepoint = int(timepoint)
     timediff = int(timespan/2)
     times = []
     for t in range(timepoint-timediff, timepoint+timediff+1):         # +1 to get 2 over t, python is weird
@@ -70,11 +70,21 @@ def timespan_area(coord, img_list, radius, timepoint, timespan):       # fo spec
             area_in_time.append(float(np.mean(list(area_in_t))))
         except IndexError:
             break
-    print('area in ', coord, ' : ' , area_in_time)  
+    print('area in ', coord, ', channel ' , channel_name, ' : ' , area_in_time)  
     
-    plot_timespan(timepoint, times, area_in_time, coord)
+    plot_timespan(timepoint, times, area_in_time, coord, channel_name)
           
     return(area_in_time)
+
+def timespan_area_both(coord, img_list_read, img_list_look, read_channel, look_channel, radius, timepoint, timespan):
+    img_list_list = [img_list_read, img_list_look]
+    channel_list = [read_channel, look_channel]
+    for i in range(len(img_list_list)):
+        img_list = img_list_list[i]
+        channel_name = channel_list[i]
+        timespan_area(coord, img_list, radius, timepoint, timespan, channel_name)
+        
+
 
 
 def timespan_image(coords_by_img, timepoint, img_list, radius, timespan, class_labels, read_channel, look_channel, czi_name):       # for specific occurence
@@ -182,7 +192,7 @@ def area_detecting_gui(img_list, img_id_list, labels, radius, timespan, chosen_f
 
 # other options to load
 
-def timeseries_of_coord(coord, img_list, radius, img_id, czi_name):
+def timeseries_of_coord(coord, img_list, radius, img_id, czi_name, channel_name):
     new_c = []
     for n in coord:
         new_c.append(int(n))
@@ -192,48 +202,129 @@ def timeseries_of_coord(coord, img_list, radius, img_id, czi_name):
         area_to_add = np.mean(area_in_time)
         area_in_fulltime.append(float(area_to_add))
     area_in_full_json = json.dumps(area_in_fulltime)
-    db.new_timeseries(img_id, new_c, area_in_full_json, czi_name)
+    db.new_timeseries(img_id, new_c, area_in_full_json, czi_name, channel_name)
     return(area_in_fulltime)
 
 
-def area_fulltime_img(img_list, radius, img_id, czi_name, read_channel):
+
+def area_fulltime_img(img_list, radius, img_id, czi_name, read_channel, channel_name):
     all_timeseries = []
     coords_by_img = db.coords_by_image(czi_name, read_channel)
     for coordis in coords_by_img:
         for c in coordis:
-            area_in_fulltime = timeseries_of_coord(c, img_list, radius, img_id, czi_name)
+            area_in_fulltime = timeseries_of_coord(c, img_list, radius, img_id, czi_name, channel_name)
             all_timeseries.append(area_in_fulltime)
     return(all_timeseries)
 
 
-def area_fulltime_czi(img_list, radius, img_id_list, czi_name, read_channel):
+def area_fulltime_czi(img_list_look, radius, img_ids_look, czi_name, read_channel, channel_name):
     all_timeseries = []
     coords_by_img = db.coords_by_image(czi_name, read_channel)
     for i in range(len(coords_by_img)):
-        img_id = img_id_list[i]
+        img_id = img_ids_look[i]
         coordis = coords_by_img[i]
         for c in coordis:
             c = list(c)
-            area_in_fulltime = timeseries_of_coord(c, img_list, radius, img_id, czi_name)
+            area_in_fulltime = timeseries_of_coord(c, img_list_look, radius, img_id, czi_name, channel_name)
             all_timeseries.append(area_in_fulltime)
     return(all_timeseries)
 
 
 
-def plot_series(coord, img_id, czi_name):
-    series = db.series_from_here(coord, img_id)
-    point = db.time_of_event(coord, czi_name)
-    
-    plt.plot(series, label = str(coord))
-    plt.vlines(point, ymin = min(series), ymax = max(series), colors = 'r', linestyle = ':', linewidth = 1)
-    
 
-def plot_series_area(coord, img_id, czi_name):    
+
+
+
+def plot_series(coord, channel_name, timepoint, area_in_time):
     plt.figure()
+    plt.title('point ' + str(coord) + ' channel ' + str(channel_name))
     plt.xlabel('time')
     plt.ylabel('grey values')
+    plt.plot(area_in_time, label = str(coord))
+    plt.vlines(timepoint, ymin = min(area_in_time), ymax = max(area_in_time), colors = 'r', linestyle = '--', linewidth = 1)
+    plt.grid(linewidth = 0.3)
 
-    plot_series(coord, img_id, czi_name)
+
+def series_area(coord, img_list, img_id, radius, czi_name, channel_name, timepoint):
+    series = db.series_from_here(coord, img_id)
+    area_in_time = []
+    for t in range(len(series)):
+        try:
+            area_in_t = read_area(coord, radius, img_list[t])
+            area_in_time.append(float(np.mean(list(area_in_t))))
+        except IndexError:
+            break
+    print('area in ', coord, ', channel ' , channel_name)  
+    
+    plot_series(coord, channel_name, timepoint, area_in_time)
+          
+    return(area_in_time)
+
+
+def series_both(coord, img_list_read, img_list_look, read_channel, look_channel, radius, czi_name, timepoint):
+    img_list_list = [img_list_read, img_list_look]
+    channel_list = [read_channel, look_channel]
+    for i in range(len(img_list_list)):
+        img_list = img_list_list[i]
+        channel_name = channel_list[i]
+        img_id = db.img_id_channel_time(czi_name, channel_name, timepoint)
+        series_area(coord, img_list, img_id, radius, czi_name, channel_name, timepoint)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# def plot_series(coord, img_id, czi_name):
+#     plt.figure()
+#     plt.xlabel('time')
+#     plt.ylabel('grey values')
+    
+#     series = db.series_from_here(coord, img_id)
+#     point = db.time_of_event(coord, czi_name)
+    
+#     plt.plot(series, label = str(coord))
+#     plt.vlines(point, ymin = min(series), ymax = max(series), colors = 'r', linestyle = ':', linewidth = 1)
+    
+
+# def plot_series_both(czi_name, coord, timepoint, read_channel, look_channel):
+#     channel_list = [read_channel, look_channel]
+#     for channel_name in channel_list:
+#         img_id = db.img_id_channel_time(czi_name, channel_name, timepoint)
+#         plot_series(coord, img_id, czi_name)
+
+
+    
+# def plot_series_both(coord, czi_name, read_channel, look_channel, timepoint):
+#     for channel_here in [read_channel, look_channel]:
+#         if channel_here == read_channel:
+#             id_read = db.img_id_read_channel(czi_name, read_channel, timepoint)
+#             plot_series(coord, id_read, czi_name)
+#             plt.title('Timeseries channel ', read_channel, 'time', timepoint)
+        
+#         elif channel_here == look_channel:
+#             id_look = db.img_id_read_channel(czi_name, look_channel, timepoint)
+#             plot_series(coord, id_look, czi_name)
+#             plt.title('Timeseries channel ', look_channel, 'time', timepoint)
+    
+    # id_read = db.img_id_read_channel(czi_name, read_channel, timepoint)
+    # id_look = db.img_id_look_channel(czi_name, look_channel, timepoint)
+    
+    # for id_here in [id_read, id_look]:
+    #     plot_series_area(coord, id_here, czi_name)
+    #     plt.title('channel ', )
+    
+    
 
 
 def plot_series_image(img_id, czi_name, read_channel, look_channel):
