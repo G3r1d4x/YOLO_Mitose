@@ -38,6 +38,27 @@ def rgb_split(img_list):        # img_list = array of arrays
             
     return(rgb_list)
     
+def rgb_split_solo(img_list, timepoint):        # img_list = array of arrays
+    rgb_list = []
+
+    im1 = img_list[timepoint-1]
+    im1 = (im1/65535 * 255).astype(np.uint8)    # was uint16
+    im2 = img_list[timepoint]
+    im2 = (im2/65535 * 255).astype(np.uint8)
+    im3 = np.array(img_list[timepoint+1])
+    im3 = (im3/65535 * 255).astype(np.uint8)
+
+    image1 = cv2.cvtColor(im1, cv2.COLOR_GRAY2RGB)
+    image2 = cv2.cvtColor(im2, cv2.COLOR_GRAY2RGB)
+    image3 = cv2.cvtColor(im3, cv2.COLOR_GRAY2RGB)
+
+    (b1, g1, r1) = cv2.split(image1)
+    (b2, g2, r2) = cv2.split(image2)
+    (b3, g3, r3) = cv2.split(image3)
+
+    imback = cv2.merge([b3,g2,r1])
+
+    return(imback)
 
 def rgbsplitsave(von, hin):
     namelist=[]
