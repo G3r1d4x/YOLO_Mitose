@@ -53,7 +53,7 @@ class text_console(qcore.QObject):
 
 #%% test for choosing czi
 
-base = ['', 'Full function', 'Reference czi', 'Look at images']
+base = ['', 'Full function', 'Single czi', 'Look at images']
 
 read_funcs = ['czi to timeseries', 'czi to coords', 'save_czi', 'read_czi', 'rgb_split', 'pic_split', 'coords'] 
 
@@ -383,7 +383,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         if chosen_func == '':
             self.chosen_func()              # return to start, no choosing below
             
-        elif chosen_func == 'Reference czi':
+        elif chosen_func == 'Single czi':
             self.browse_czi()
             self.channel_choice()
             self.sub_func_list.addItems(read_funcs)
