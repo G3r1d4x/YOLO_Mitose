@@ -39,14 +39,16 @@ def channel_img(czi_name, data_path):
 
 def display_channels(czi_name, data_path):          # path to /czi_data
     display_images = channel_img(czi_name, data_path)
-    n = 0
+    n = 1
+    plt.figure(figsize=(50, 20))
     for img in display_images:
-        plt.figure(n)
+        plt.subplot(1, 2, n)
         plt.imshow(img, cmap='gray')
-        plt.title(czi_name + ' / channel ' + str(n+1))
+        plt.title(czi_name + ' / channel ' + str(n))
         plt.axis('off')
         plt.show(block=False)
         n+=1
+    plt.show()
         
 def czi_read(czi_name, data_path):
     czi_path = data_path/'czi_data'/str(czi_name)
