@@ -312,6 +312,7 @@ def get_img_time(img_id):           # img_here = choose_img = tuple
     conn.commit()
     results = cur.fetchall()
     timepoint = (results[0][0] + 1)
+    timepoint = int(timepoint)
     return timepoint
     
 def img_ids_by_czi(czi_name):
@@ -603,6 +604,19 @@ def set_point_img(point_id, img_id):                     # tile part of image
     conn.commit()
 
 
+def get_csv_point_list(czi_name):
+    query = """
+        SELECT point_id
+        FROM points
+        WHERE czi_name = %s"""
+    cur.execute(query, (czi_name,))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort() 
+    point_list = []
+    for r in rows:
+        point_list.append(r[0])
+    return(point_list)
+
 def get_point_id(coord, img_id):
     query = """
         SELECT p.point_id
@@ -675,7 +689,7 @@ def points_by_type(label):
         WHERE point_type = %s
         ORDER BY img_id ASC;
     """
-    cur.execute(query, (label,))
+    cur.execute(query, (str(label),))
     rows = list(cur.fetchall())         # list of tupels
     rows = sorted(rows, key = lambda x: x[1])                     # sorts by img_id
     conn.commit()
@@ -741,12 +755,21 @@ def img_id_of_event(coord, czi_name):
     return(img_id)
 
 
-def points_for_list():
-    cur.execute("SELECT point_id, point_type, confidence FROM points")
+def points_for_list(czi_name):
+    query = """SELECT point_type, confidence 
+                FROM points
+                WHERE czi_name = %s """
+    cur.execute(query, (czi_name,))
     ids = cur.fetchall()
-    cur.execute("SELECT xp, yp FROM points")
+    query = """SELECT xp, yp 
+                FROM points
+                WHERE czi_name = %s"""
+    cur.execute(query, (czi_name,))
     coordis = cur.fetchall()
-    cur.execute("SELECT timepoint FROM points")
+    query = """SELECT timepoint 
+                FROM points
+                WHERE czi_name = %s"""
+    cur.execute(query, (czi_name,))
     times = cur.fetchall()
     x_coords = []
     y_coords = []
