@@ -2,13 +2,13 @@
 import PyQt5.QtCore as qcore
 import PyQt5.QtWidgets as qwid
 import PyQt5.QtGui as qgui
-import PIL
+# import PIL
 import sys
 from pathlib import Path
 # import os
 import aicspylibczi as asczi
 from ultralytics import YOLO
-import cv2
+# import cv2
 # import sys
 # import mysql.connector
 import matplotlib.pyplot as plt
@@ -575,7 +575,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
     def reset_data(self):
-        self.reset_check_1 = 1
+        if self.reset_check_1 == 0:
+            self.reset_check_1 = 1
+        elif self.reset_check_1 == 1:
+            self.reset_check_1 = 0
+
         self.reset_checkbox_1.setText(str(self.reset_check_1))
         if self.reset_check_1 == 1 and self.reset_check_2 == 1:
             db.reset_tables()
@@ -583,11 +587,17 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.reset_check_2 = 0
             self.reset_checkbox_1.setText(str(self.reset_check_1))
             self.reset_checkbox_2.setText(str(self.reset_check_2))
+        # elif self.reset_check_1 == 1 and self.reset_check_2 == 1
+        return
         
         
         
     def reset_data2(self):
-        self.reset_check_2 = 1
+        if self.reset_check_2 == 0:
+            self.reset_check_2 = 1
+        elif self.reset_check_2 == 1:
+            self.reset_check_2 = 0
+            
         self.reset_checkbox_2.setText(str(self.reset_check_2))
         if self.reset_check_1 == 1 and self.reset_check_2 == 1:
             db.reset_tables()
@@ -595,7 +605,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.reset_check_2 = 0
             self.reset_checkbox_1.setText(str(self.reset_check_1))
             self.reset_checkbox_2.setText(str(self.reset_check_2))
-        
+        return
 
 
     def compare_channels(self):
@@ -621,13 +631,17 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         channel = int(channel)
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
-        imgarr_here = czi_part[0, 0, (timepoint-1) , (channel-1), 0, :, ]
         
-        vmin, vmax = np.percentile(imgarr_here, [5, 95])    # no outliers
+        imgarr_all = czi_part[0, 0, :, (channel-1), 0, :, ]
+        imgarr_rgb = rgb_split.rgb_split_solo(imgarr_all, timepoint)
+
+        imgarr_rgb = imgarr_rgb.astype(np.float32)
+        vmin, vmax = np.percentile(imgarr_rgb, [5, 95])    # no outliers
+        imgarr_rgb_clipped = np.clip((imgarr_rgb - vmin) / (vmax - vmin), 0, 1)
 
         plt.figure()
         plt.title('channel ' + str(channel) + ' , ' + curr_img)
-        plt.imshow(imgarr_here, cmap = 'gray', vmin = vmin, vmax = vmax)
+        plt.imshow(imgarr_rgb_clipped)
         
         return
         
@@ -642,12 +656,22 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
         imgarr_here = czi_part[0, 0, (timepoint-1) , (channel-1), 0, :, ]
+        
+        imgarr_all = czi_part[0, 0, :, (channel-1), 0, :, ]
+        imgarr_rgb = rgb_split.rgb_split_solo(imgarr_all, timepoint)
+
+        imgarr_rgb = imgarr_rgb.astype(np.float32)
+        vmin, vmax = np.percentile(imgarr_rgb, [5, 95])    # no outliers
+        imgarr_rgb_clipped = np.clip((imgarr_rgb - vmin) / (vmax - vmin), 0, 1)
+        
         add_width = int(int(img_size)/2)
         x_min = int(coord[0]) - add_width
         x_max = int(coord[0]) + add_width
         y_min = int(coord[1]) - add_width
         y_max = int(coord[1]) + add_width
-        point_arr = imgarr_here[y_min:y_max , x_min:x_max]
+        
+        point_arr = imgarr_rgb_clipped[y_min:y_max , x_min:x_max]
+        
         point_type = db.type_of_point(coord, img_id)
         plt.figure()
         plt.xlim(0, int(img_size))
@@ -857,6 +881,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
 
+
+
+
+
+
     def get_area_gui(self):
         self.set_channels()
         czi_name = self.curr_czi
@@ -886,7 +915,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.set_channels()
         self.get_img_id_read()
         self.get_img_id_look()
-        img_id_read = self.curr_img_id_read
+        # img_id_read = self.curr_img_id_read
         img_id_look = self.curr_img_id_look
         read_channel = int(self.curr_read_channel)
         look_channel = int(self.curr_look_channel)
@@ -894,7 +923,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         timepoint = db.get_img_time(img_id_look)
         timespan = self.curr_timespan.value()
         coord = self.curr_point
-        img_size = self.img_size.text()
+        # img_size = self.img_size.text()
 
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
@@ -922,7 +951,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.set_channels()
         self.get_img_id_read()
         img_id_read = self.curr_img_id_read
-        img_id_look = self.curr_img_id_look
+        # img_id_look = self.curr_img_id_look
         read_channel = int(self.curr_read_channel)
         look_channel = int(self.curr_look_channel)
         radius = self.curr_radius.value()
@@ -930,7 +959,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         timespan = self.curr_timespan.value()
         class_labels = self.class_labels
         czi_name = self.curr_czi
-        img_size = self.img_size.text()
+        # img_size = self.img_size.text()
 
         coords_in_img = db.coords_from_image(img_id_read)
         
@@ -1027,19 +1056,20 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         return
 
 
+
     def plot_series_gui(self):
         self.set_channels()
         czi_name = self.curr_czi
         self.get_img_id_read()
         self.get_img_id_look()
-        img_id_read = self.curr_img_id_read
+        # img_id_read = self.curr_img_id_read
         img_id_look = self.curr_img_id_look
         read_channel = int(self.curr_read_channel)
         look_channel = int(self.curr_look_channel)
         radius = self.curr_radius.value()
         timepoint = db.get_img_time(img_id_look)
         coord = self.curr_point
-        img_size = self.img_size.text()
+        # img_size = self.img_size.text()
 
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
@@ -1066,7 +1096,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         chosen_func = self.sub_func_list.currentText()
         if chosen_func == 'czi to timeseries':
             self.compare_channels
-            self.coords_of_czi_gui()
+            self.czi_to_series_gui()
         
         elif chosen_func == 'czi to coords':
             self.compare_channels
