@@ -565,6 +565,7 @@ def new_point(img_id, coords, point_type, czi_name, modelname, confidence):     
         timepoint INT,
         model VARCHAR(255),
         confidence FLOAT,
+        CONSTRAINT point_once UNIQUE (img_id, xp, yp),
         FOREIGN KEY (img_id) REFERENCES images(img_id))""")
     conn.commit()
     cur.execute("SELECT point_id FROM points WHERE xp = %s AND yp = %s AND img_id = %s AND czi_name = %s", (xp, yp, img_id, czi_name))
