@@ -23,11 +23,8 @@ def give_coords(in_tile, need_conf, class_labels, img_id, coords_start, czi_name
                    coords_box.append(int(mw))
                    mh = y2 - h/2 + y0
                    coords_box.append(int(mh))
-                   coords_all.append(np.array(coords_box))     # array for later + tile_start
-    
-                   db.new_point(img_id, coords_box, str(label), czi_name, modelname, conf)
-     
-                        
+                   coords_all.append([img_id, coords_box, str(label), czi_name, modelname, conf])     # array for later + tile_start
+
     return coords_all
           
 
