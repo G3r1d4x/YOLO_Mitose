@@ -72,6 +72,7 @@ def timespan_area(coord, img_list, radius, timepoint, timespan, channel_name):  
             break
     print('area in ', coord, ', channel ' , channel_name, ' : ' , area_in_time)  
     
+    
     plot_timespan(timepoint, times, area_in_time, coord, channel_name)
           
     return(area_in_time)
@@ -79,6 +80,7 @@ def timespan_area(coord, img_list, radius, timepoint, timespan, channel_name):  
 def timespan_area_both(coord, img_list_read, img_list_look, read_channel, look_channel, radius, timepoint, timespan):
     img_list_list = [img_list_read, img_list_look]
     channel_list = [read_channel, look_channel]
+    plt.figure()
     for i in range(len(img_list_list)):
         img_list = img_list_list[i]
         channel_name = channel_list[i]
