@@ -1,7 +1,7 @@
 import mysql.connector
 import time
+from datetime import datetime
 import csv
-
 import atexit
 import ast
 
@@ -12,24 +12,78 @@ while True:
             host="localhost",
             user="local_user",
             password="wordpass",
-            database="czi_imgs_tiles",
+            database="czi_points",
             autocommit=False,
             connection_timeout=10,      # autokills after 10s no progress
             use_pure=True)
         
         break
     except Exception:
-        x += 1
-        time.sleep(5)
+        print('Loading ', end='')
+        for x in range(16):
+            print('#', end='')
+            time.sleep(5)    
+            if x == 15:
+                break
+            x += 1
 
-        print('Loading ' + x*'#', end="\r")
-        if x == 45:
-            break
+        
     # except mysql.connector.Error as e:
     #     print(e)
     
 cur = conn.cursor(buffered = True)
 atexit.register(lambda: (cur.close(), conn.close()))
+
+def setup_db(czi_name):
+    while True:
+        try:
+            conn = mysql.connector.connect(
+                host = 'localhost',
+                user = 'local_user',
+                password = 'wordpass',
+                autocommit = False,
+                connection_timeout = 10,      # autokills after 10s no progress
+                use_pure = True)
+                
+        except Exception:
+            break
+
+    cur = conn.cursor(buffered = True)
+
+    date_time = datetime.today().strftime('%Y%m%d_%H%M%S')    
+    database_name = czi_name + '_' + str(date_time)
+    create_prompt = str('CREATE DATABASE IF NOT EXISTS czi_' + date_time)
+    cur.execute(create_prompt)      # has ProgrammingError: Access denied for user 'local_user'@'%' to database 'czi_20260822_175224'
+    # further use for privileg on ukj
+    print('Database', database_name + 'created successfully')
+    
+
+# to save databese
+# mysqldump -u local_user -p wordpass database_name table_name > str(path + database_name + '.sql')
+# needs input wordpass      # in console or doable in gui?
+
+# def save_all
+    # mkdir database_name
+    # mysqldump ... table_name = czis ...
+
+
+# or use external program
+# https://www.geeksforgeeks.org/sql/database-backup-from-mysql/
+# mysql workbench
+# file system snapshot
+
+
+# https://blogs.oracle.com/mysql/mysql-basics-backup-restore
+# mysql shell
+# simple shell
+# mysqlsh local_user@localhost
+# util.dumpInstance("/path/to/backup-folder")
+# load:
+# util.loadDump("/path/to/backup-folder")
+
+# add as buttons/search
+# add above input
+
 
 
 def drop_table(table_name):
@@ -565,6 +619,7 @@ def new_point(img_id, coords, point_type, czi_name, modelname, confidence):     
         timepoint INT,
         model VARCHAR(255),
         confidence FLOAT,
+        CONSTRAINT point_once UNIQUE (img_id, xp, yp),
         FOREIGN KEY (img_id) REFERENCES images(img_id))""")
     conn.commit()
     cur.execute("SELECT point_id FROM points WHERE xp = %s AND yp = %s AND img_id = %s AND czi_name = %s", (xp, yp, img_id, czi_name))
@@ -603,6 +658,19 @@ def set_point_img(point_id, img_id):                     # tile part of image
     cur.execute("UPDATE points SET img_id=%s WHERE point_id=%s", (img_id, point_id))
     conn.commit()
 
+
+def get_csv_point_list(czi_name):
+    query = """
+        SELECT point_id
+        FROM points
+        WHERE czi_name = %s"""
+    cur.execute(query, (czi_name,))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort() 
+    point_list = []
+    for r in rows:
+        point_list.append(r[0])
+    return(point_list)
 
 def get_point_id(coord, img_id):
     query = """
@@ -742,12 +810,21 @@ def img_id_of_event(coord, czi_name):
     return(img_id)
 
 
-def points_for_list():
-    cur.execute("SELECT point_id, point_type, confidence FROM points")
+def points_for_list(czi_name):
+    query = """SELECT point_type, confidence 
+                FROM points
+                WHERE czi_name = %s """
+    cur.execute(query, (czi_name,))
     ids = cur.fetchall()
-    cur.execute("SELECT xp, yp FROM points")
+    query = """SELECT xp, yp 
+                FROM points
+                WHERE czi_name = %s"""
+    cur.execute(query, (czi_name,))
     coordis = cur.fetchall()
-    cur.execute("SELECT timepoint FROM points")
+    query = """SELECT timepoint 
+                FROM points
+                WHERE czi_name = %s"""
+    cur.execute(query, (czi_name,))
     times = cur.fetchall()
     x_coords = []
     y_coords = []
