@@ -12,7 +12,7 @@ while True:
             host="localhost",
             user="local_user",
             password="wordpass",
-            database="czi_points",
+            database="czi_imgs_tiles",
             autocommit=False,
             connection_timeout=10,      # autokills after 10s no progress
             use_pure=True)
@@ -34,28 +34,28 @@ while True:
 cur = conn.cursor(buffered = True)
 atexit.register(lambda: (cur.close(), conn.close()))
 
-def setup_db(czi_name):
-    while True:
-        try:
-            conn = mysql.connector.connect(
-                host = 'localhost',
-                user = 'local_user',
-                password = 'wordpass',
-                autocommit = False,
-                connection_timeout = 10,      # autokills after 10s no progress
-                use_pure = True)
+# def setup_db(czi_name):
+#     while True:
+#         try:
+#             conn = mysql.connector.connect(
+#                 host = 'localhost',
+#                 user = 'local_user',
+#                 password = 'wordpass',
+#                 autocommit = False,
+#                 connection_timeout = 10,      # autokills after 10s no progress
+#                 use_pure = True)
                 
-        except Exception:
-            break
+#         except Exception:
+#             break
 
-    cur = conn.cursor(buffered = True)
+#     cur = conn.cursor(buffered = True)
 
-    date_time = datetime.today().strftime('%Y%m%d_%H%M%S')    
-    database_name = czi_name + '_' + str(date_time)
-    create_prompt = str('CREATE DATABASE IF NOT EXISTS czi_' + date_time)
-    cur.execute(create_prompt)      # has ProgrammingError: Access denied for user 'local_user'@'%' to database 'czi_20260822_175224'
-    # further use for privileg on ukj
-    print('Database', database_name + 'created successfully')
+#     date_time = datetime.today().strftime('%Y%m%d_%H%M%S')    
+#     database_name = czi_name + '_' + str(date_time)
+#     create_prompt = str('CREATE DATABASE IF NOT EXISTS czi_' + date_time)
+#     cur.execute(create_prompt)      # has ProgrammingError: Access denied for user 'local_user'@'%' to database 'czi_20260822_175224'
+#     # further use for privileg on ukj
+#     print('Database', database_name + 'created successfully')
     
 
 # to save databese
@@ -834,7 +834,7 @@ def points_for_list(czi_name):
     
     all_points = []
     for i in range(len(ids)):
-        full_point = list(ids[i]) + [x_coords[i]] + [y_coords[i]] + list(times[i])
+        full_point = list([x_coords[i]] + [y_coords[i]] + ids[i]) + list(times[i])
         all_points.append(list(full_point))
     return(all_points)
 
