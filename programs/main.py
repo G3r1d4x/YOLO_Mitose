@@ -13,6 +13,7 @@ import numpy as np
 import csv
 import torch
 from openpyxl import Workbook
+import datetime
 
 # create directories
 
@@ -46,7 +47,7 @@ for i in range(len(model.names)):
     class_labels.append(model.names[i])
     
 radius = 3
-timespan = 3
+timespan = 7
 chosen_area = 'czi'
 
 def build_direc(save_path):
@@ -837,7 +838,8 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     timeseries_read = read_areas.area_fulltime_czi(img_list_read, radius, img_id_read, czi_name, read_channel, read_channel)
     timeseries_look = read_areas.area_fulltime_czi(img_list_look, radius, img_id_look, czi_name, read_channel, look_channel)
 
-    csv_name_base = str(path/('timeseries_' + czi_name[:-4] + '_'))
+    csv_name_base = str(data_path/('timeseries_' + czi_name[:-4] + '_'))
+    today = datetime.datetime.today().strftime('%Y%m%d')
     slide_types = ['info', 'channel_read', 'channel_look']
 
     # xlsx
@@ -847,25 +849,25 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     for slide_name in slide_types:
         if slide_name == 'info': 
             ws_info = wb.create_sheet(slide_name)
-            ws_info.append(['point id', 'type', 'confidence', 'coord x','y', 'slide'])
+            ws_info.append(['point id', 'coord x','y', 'type', 'confidence', 'frame'])
             point_list = db.points_for_list(czi_name)
             for point_id, point in zip(point_id_list, point_list):
                 ws_info.append([point_id] + point)
         
         elif slide_name == 'channel_read': 
             ws_read = wb.create_sheet(slide_name)
-            ws_read.append(['point id', 'coordinates','', 'grey values'])
+            ws_read.append(['point id', 'coord x','y', 'grey values'])
             for point_id, coord, row in zip(point_id_list, coords_of_all, timeseries_read):
                 german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
                 ws_read.append([point_id, coord[1][0] , coord[1][1]] + german_row)
             
         elif slide_name == 'channel_look': 
             ws_look = wb.create_sheet(slide_name)
-            ws_look.append(['point id', 'coordinates','', 'grey values'])
+            ws_look.append(['point id', 'coord x','y', 'grey values'])
             for point_id, coord, row in zip(point_id_list, coords_of_all, timeseries_look):
                 german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
                 ws_look.append([point_id, coord[1][0] , coord[1][1]] + german_row)
-    wb.save(str(csv_name_base + 'point_data' + '.xlsx'))
+    wb.save(str(csv_name_base + 'point_data_' + today + '.xlsx'))
   
 
     print('saved ', czi_name)
