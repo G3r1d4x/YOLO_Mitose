@@ -399,7 +399,7 @@ def img_ids_by_channel(czi_name, read_channel):
     conn.commit()
     return clean_rows
 
-def img_id_channel_time(czi_name, channel_name, timepoint):
+def img_id_by_channel_time(czi_name, channel_name, timepoint):
     query = """
         SELECT img_id
         FROM images
