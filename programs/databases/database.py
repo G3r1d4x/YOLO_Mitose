@@ -834,7 +834,7 @@ def points_for_list(czi_name):
     
     all_points = []
     for i in range(len(ids)):
-        full_point = list([x_coords[i]] + [y_coords[i]] + ids[i]) + list(times[i])
+        full_point = list(list([x_coords[i]]) + list([y_coords[i]]) + list(ids[i])) + list(times[i])
         all_points.append(list(full_point))
     return(all_points)
 
