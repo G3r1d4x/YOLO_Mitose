@@ -13,6 +13,7 @@ import numpy as np
 import csv
 import torch
 from openpyxl import Workbook
+import datetime
 
 # create directories
 
@@ -46,7 +47,7 @@ for i in range(len(model.names)):
     class_labels.append(model.names[i])
     
 radius = 3
-timespan = 3
+timespan = 7
 chosen_area = 'czi'
 
 def build_direc(save_path):
@@ -816,10 +817,13 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     coords_of_all = []
     
     for coordlist in coords_by_img:
-        for c in coordlist:
-            db.new_point(c[0], c[1], c[2], c[3], c[4], c[5])
-            coords_of_all.append(c)
-            
+        while True:
+            for c in coordlist:
+                try:
+                    db.new_point(c[0], c[1], c[2], c[3], c[4], c[5])
+                    coords_of_all.append(c)
+                except:
+                    break
     
     
     
@@ -838,6 +842,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     timeseries_look = read_areas.area_fulltime_czi(img_list_look, radius, img_id_look, czi_name, read_channel, look_channel)
 
     csv_name_base = str(data_path/('timeseries_' + czi_name[:-4] + '_'))
+    today = datetime.datetime.today().strftime('%Y%m%d')
     slide_types = ['info', 'channel_read', 'channel_look']
 
     # xlsx
@@ -865,7 +870,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
             for point_id, coord, row in zip(point_id_list, coords_of_all, timeseries_look):
                 german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
                 ws_look.append([point_id, coord[1][0] , coord[1][1]] + german_row)
-    wb.save(str(csv_name_base + 'point_data' + '.xlsx'))
+    wb.save(str(csv_name_base + 'point_data_' + today + '.xlsx'))
   
 
     print('saved ', czi_name)
