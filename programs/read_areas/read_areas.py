@@ -67,7 +67,7 @@ def save_timespan(czi_name, timepoint, coord, area_in_time, channel_name, read_c
             ws_spans.append(['point id', 'coord x','y', 'grey values'])
             break
 
-    img_id = db.img_id_channel_time(czi_name, read_channel, timepoint)       # only takes channel_read
+    img_id = db.img_id_by_channel_time(czi_name, read_channel, timepoint)       # only takes channel_read
     point_id = db.get_point_id(coord, img_id)
     
     point_values = [point_id, coord[0], coord[1]] + area_in_time
@@ -100,7 +100,7 @@ def timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channe
             area_in_time.append(float(np.mean(list(area_in_t))))
         except IndexError:
             break
-    print('area in ', coord, ', channel ' , channel_name, ' : ' , area_in_time)  
+    print('area in channel ' , channel_name, ', frame ', timepoint, coord, ' : ' , area_in_time)  
     
     # plot_timespan(timepoint, times, area_in_time, coord, channel_name)
     save_timespan(czi_name, timepoint, coord, area_in_time, channel_name, read_channel)
@@ -119,7 +119,7 @@ def timespan_area_both(coord, img_list_read, img_list_look, czi_name, read_chann
 
 
 
-def timespan_image(coords_in_img, timepoint, img_list, radius, timespan, class_labels, read_channel, look_channel, czi_name):       # for specific occurence
+def timespan_image(coords_in_img, timepoint, img_list, radius, timespan, class_labels, read_channel, look_channel, czi_name):
     # coords_in_img = coords_by_img[timepoint-1]
     image_in_time = []
     coords_of_areas = []
@@ -128,11 +128,9 @@ def timespan_image(coords_in_img, timepoint, img_list, radius, timespan, class_l
         while True:
             try:
                 id_read = db.img_id_by_channel_time(czi_name, read_channel, timepoint)
-                id_look = db.img_id_by_channel_time(czi_name, look_channel, timepoint)
-                type_here = db.type_of_point(c, id_read)[0][0]   # img_id_read
+                type_here = db.type_of_point(c, id_read)
                 if type_here in class_labels:
-                    area_in_t = timespan_area(c, img_list, radius, timepoint, timespan, read_channel)
-                    print('area in', id_look, c, ':', area_in_t) # img_id_look
+                    area_in_t = timespan_area(c, img_list, radius, timepoint, timespan, czi_name, look_channel, read_channel)
                     image_in_time.append(area_in_t)
                     coords_of_areas.append(c)
                 break
@@ -267,8 +265,8 @@ def area_fulltime_czi(img_list_look, radius, img_ids_look, czi_name, read_channe
 
 
 
-def plot_series(coord, channel_name, timepoint, area_in_time):
-    plt.figure()
+def plot_series(timepoint, area_in_time, coord, channel_name):
+    # plt.figure()
     plt.title('point ' + str(coord) + ' channel ' + str(channel_name))
     plt.xlabel('time')
     plt.ylabel('grey values')
@@ -288,7 +286,7 @@ def series_area(coord, img_list, img_id, radius, czi_name, channel_name, timepoi
             break
     print('area in ', coord, ', channel ' , channel_name)  
     
-    plot_series(coord, channel_name, timepoint, area_in_time)
+    # plot_series(timepoint, area_in_time, coord, channel_name)
           
     return(area_in_time)
 
@@ -299,7 +297,7 @@ def series_both(coord, img_list_read, img_list_look, read_channel, look_channel,
     for i in range(len(img_list_list)):
         img_list = img_list_list[i]
         channel_name = channel_list[i]
-        img_id = db.img_id_channel_time(czi_name, channel_name, timepoint)
+        img_id = db.img_id_by_channel_time(czi_name, channel_name, timepoint)
         series_area(coord, img_list, img_id, radius, czi_name, channel_name, timepoint)
 
 
