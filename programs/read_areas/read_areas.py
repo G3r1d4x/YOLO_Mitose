@@ -53,9 +53,9 @@ def read_area(coordis, radius, img):     # coords = [x, y] ; use img as variable
 
 
 
-def save_timespan(czi_name, timepoint, coord, area_in_time, channel_name, read_channel):
+def save_timespan(czi_name, timepoint, coord, area_in_time, channel_name, read_channel, date):
     csv_name_base = str(data_path/('timeseries_' + czi_name[:-4] + '_'))
-    csv_path = str(csv_name_base + 'point_data' + '.xlsx')
+    csv_path = str(csv_name_base + 'point_data_' + date + '.xlsx')
     wb = openpyxl.load_workbook(csv_path)
     slidename = str('timespans channel ' + str(channel_name))
     while True:
@@ -88,7 +88,7 @@ def plot_timespan(timepoint, times, area_in_time, coord, channel_name):
     plt.vlines(timepoint, ymin = min(area_in_time), ymax = max(area_in_time), colors = 'r', linestyle = '--', linewidth = 1)
     plt.grid(linewidth = 0.3)
 
-def timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel):       # fo specific occurence
+def timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel, date):       # fo specific occurence
     area_in_time = []
     timepoint = int(timepoint)
     timediff = int(timespan/2)
@@ -101,25 +101,23 @@ def timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channe
         except IndexError:
             break
     print('area in channel ' , channel_name, ', frame ', timepoint, coord, ' : ' , area_in_time)  
-    
-    # plot_timespan(timepoint, times, area_in_time, coord, channel_name)
-    save_timespan(czi_name, timepoint, coord, area_in_time, channel_name, read_channel)
+    save_timespan(czi_name, timepoint, coord, area_in_time, channel_name, read_channel, date)
 
     return(area_in_time)
 
-def timespan_area_both(coord, img_list_read, img_list_look, czi_name, read_channel, look_channel, radius, timepoint, timespan):
+def timespan_area_both(coord, img_list_read, img_list_look, czi_name, read_channel, look_channel, radius, timepoint, timespan, date):
     img_list_list = [img_list_read, img_list_look]
     channel_list = [read_channel, look_channel]
     # plt.figure()
     for i in range(len(img_list_list)):
         img_list = img_list_list[i]
         channel_name = channel_list[i]
-        timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel)
+        timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel, date)
         
 
 
 
-def timespan_image(coords_in_img, timepoint, img_list, radius, timespan, class_labels, read_channel, look_channel, czi_name):
+def timespan_image(coords_in_img, timepoint, img_list, radius, timespan, class_labels, channel_name, read_channel, czi_name, date):
     # coords_in_img = coords_by_img[timepoint-1]
     image_in_time = []
     coords_of_areas = []
@@ -130,7 +128,7 @@ def timespan_image(coords_in_img, timepoint, img_list, radius, timespan, class_l
                 id_read = db.img_id_by_channel_time(czi_name, read_channel, timepoint)
                 type_here = db.type_of_point(c, id_read)
                 if type_here in class_labels:
-                    area_in_t = timespan_area(c, img_list, radius, timepoint, timespan, czi_name, look_channel, read_channel)
+                    area_in_t = timespan_area(c, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel, date)
                     image_in_time.append(area_in_t)
                     coords_of_areas.append(c)
                 break
@@ -147,7 +145,7 @@ def timespan_image(coords_in_img, timepoint, img_list, radius, timespan, class_l
 
 
 
-def timespan_czi(img_list, img_id_list, radius, timespan, class_labels, czi_name, read_channel, look_channel):
+def timespan_czi(img_list, img_id_list, radius, timespan, class_labels, czi_name, channel_name, read_channel, date):
 
     all_areas = []    
     timi = 0
@@ -155,7 +153,7 @@ def timespan_czi(img_list, img_id_list, radius, timespan, class_labels, czi_name
     
     for img_id in img_id_list:
         try:
-            times_area = timespan_image(coords_by_img[timi], timi, img_list, radius, timespan, class_labels, read_channel, look_channel, czi_name)
+            times_area = timespan_image(coords_by_img[timi], timi, img_list, radius, timespan, class_labels, channel_name, read_channel, czi_name, date)
             all_areas.append(times_area)
             timi += 1
             print('read image', img_id, '| time in czi:', timi)
@@ -164,7 +162,7 @@ def timespan_czi(img_list, img_id_list, radius, timespan, class_labels, czi_name
             break
 
 
-def area_detecting(img_list, img_id_list, czi_name, read_channel):      # to use in czi_to_coords
+def area_detecting(img_list, img_id_list, czi_name, read_channel, date):      # to use in czi_to_coords
         
     radius = int(input('Radius : '))
     timespan = int(input('Timespan : '))
@@ -175,11 +173,11 @@ def area_detecting(img_list, img_id_list, czi_name, read_channel):      # to use
     coords_by_img = db.coords_by_image(czi_name, read_channel)
     
     if chosen_func == '1':
-	    area = timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, labels)
+	    area = timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, labels, date)
         
     elif chosen_func == '2':
         img_id = int(input('Image Nr : '))
-        area = timespan_image(coords_by_img, img_list, radius, img_id, timespan, labels)
+        area = timespan_image(coords_by_img, img_list, radius, img_id, timespan, labels, date)
         
     elif chosen_func == '3':
         img_id = int(input('Image Nr : '))
@@ -188,25 +186,25 @@ def area_detecting(img_list, img_id_list, czi_name, read_channel):      # to use
             print(t+1, list(coords_by_img[img_id][t]))
         c = int(input('Which coordinate pair : '))
         coords = coords_by_img[img_id][c-1]
-        area = timespan_area(coords, img_list, radius, img_id, timespan, read_channel)
+        area = timespan_area(coords, img_list, radius, img_id, timespan, read_channel, date)
         
     return(area)
 
 
 
 
-def area_detecting_gui(img_list, img_id_list, labels, radius, timespan, chosen_func, czi_name, read_channel):
+def area_detecting_gui(img_list, img_id_list, labels, radius, timespan, chosen_func, czi_name, read_channel, date):
     
     radius = int(radius)
     timespan = int(timespan)
     coords_by_img = db.coords_by_image(czi_name, read_channel)
     
     if chosen_func == 'czi':
-	    area = timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, labels)
+	    area = timespan_czi(coords_by_img, img_list, img_id_list, radius, timespan, labels, date)
         
     elif chosen_func == 'image':
         img_id = int(input('Image Nr : '))
-        area = timespan_image(coords_by_img, img_list, radius, img_id, timespan, labels)
+        area = timespan_image(coords_by_img, img_list, radius, img_id, timespan, labels, date)
         
     elif chosen_func == 'single area':
         img_id = int(input('Image Nr : '))
@@ -215,7 +213,7 @@ def area_detecting_gui(img_list, img_id_list, labels, radius, timespan, chosen_f
             print(t+1, list(coords_by_img[img_id][t]))
         c = int(input('Which coordinate pair : '))
         coords = coords_by_img[img_id][c-1]
-        area = timespan_area(coords, img_list, radius, img_id, timespan, read_channel)
+        area = timespan_area(coords, img_list, radius, img_id, timespan, read_channel, date)
         
     return(area)
 
