@@ -13,6 +13,7 @@ from ultralytics import YOLO
 # import mysql.connector
 import matplotlib.pyplot as plt
 import numpy as np
+import datetime
 
 path = Path(__file__).resolve().parent.parent.parent
 sys.path.append(str(path))
@@ -83,6 +84,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.class_labels = ['mitosis', 'apoptosis']
         self.modelname = 'model61.pt'
         self.img_size = None
+        self.curr_date = datetime.datetime.today().strftime('%Y%m%d')
         
         self.reset_check_1 = 0
         self.reset_check_2 = 0
@@ -188,13 +190,15 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         # self.layoutOL.addWidget(self.lines, 11, 1)
         self.layoutOL.addWidget(qwid.QLabel(''), 11, 0)
         
-        self.reset_button = qwid.QPushButton('Reset Databases (press both)')      # open czi directory
+        self.reset_button = qwid.QPushButton('Reset Databases (press both)')
+        self.reset_button.setStyleSheet('background-color: #FF6666')
         self.reset_button.clicked.connect(self.reset_data)
         self.layoutOL.addWidget(self.reset_button, 12, 0)
         
-        self.reset_button = qwid.QPushButton('Reset Databases (press both)')      # open czi directory
-        self.reset_button.clicked.connect(self.reset_data2)
-        self.layoutOL.addWidget(self.reset_button, 12, 1)
+        self.reset_button2 = qwid.QPushButton('Reset Databases (press both)')
+        self.reset_button2.setStyleSheet('background-color: #FF6666')
+        self.reset_button2.clicked.connect(self.reset_data2)
+        self.layoutOL.addWidget(self.reset_button2, 12, 1)
 
 
         self.reset_checkbox_1 = qwid.QLineEdit()
@@ -216,12 +220,15 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         # up right, variables
         
         main_text_OR = qwid.QLabel('Value input')
-        self.layoutOR.addWidget(main_text_OR, 0, 0)
+        main_text_OR.setFixedHeight(45)
+        self.layoutOR.addWidget(main_text_OR, 0, 1)
                 
         self.model = qwid.QPushButton('Browse models')      # open directory
         self.model.clicked.connect(self.browse_models)
         # self.load_labels.clicked.connect(self.append_label)          # get function
         
+        
+        self.display_date = qwid.QLineEdit()
 
         self.new_label = qwid.QLineEdit()
         self.new_label.returnPressed.connect(self.append_label)
@@ -240,7 +247,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.img_size = qwid.QSpinBox()
         self.img_size.setMaximum(2000)
 
-        # input        
+        # input
+        
+        date_input_text = qwid.QLabel('Date in format YYYYMMDD')
+        self.layoutOR.addWidget(date_input_text, 1, 0)
+        self.layoutOR.addWidget(self.display_date, 1, 1)
         
         read_channel_text = qwid.QLabel('Reference channel :')
         self.layoutOR.addWidget(read_channel_text, 2, 0)
@@ -357,7 +368,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
         self.start_button = qwid.QPushButton('Start')      # open czi directory
         self.start_button.setFixedHeight(75)
-        self.start_button.setFixedWidth(670)
+        self.start_button.setFixedWidth(420)
         self.start_button.setStyleSheet('background-color: #90EE90')
         self.start_button.clicked.connect(self.start_chosen)
         self.layoutUR.addWidget(self.start_button, 6, 1)
@@ -376,6 +387,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_radius.setValue(3)
         self.curr_timespan.setValue(7)
         self.img_size.setValue(100)
+        self.display_date.setText(datetime.datetime.today().strftime('%Y%m%d'))
 
         # final layout
 
@@ -412,8 +424,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.channel_choice()
             self.sub_func_list.addItem('Full function')
             
-            
-
 
     def select_data(self, chosen_data):
         # import programs.databases.database as db    # for use in main
@@ -607,7 +617,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         return
         
         
-        
     def reset_data2(self):
         if self.reset_check_2 == 0:
             self.reset_check_2 = 1
@@ -716,6 +725,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         img_size = self.img_size.text()
         radius = self.curr_radius.value()
         point_type = db.type_of_point(coord, img_id_read)
+        date = self.curr_date
         
         times = []
         for t in range(timepoint-timediff, timepoint+timediff+1):         # +1 to get 2 over t, python is weird
@@ -785,11 +795,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         plt.subplot(2,2,3)
         read_areas.plot_timespan(timepoint, times, area_in_time_look, coord, look_channel)
-        read_areas.save_timespan(czi_name, timepoint, coord, area_in_time_look, look_channel, read_channel)
+        read_areas.save_timespan(czi_name, timepoint, coord, area_in_time_look, look_channel, read_channel, date)
         
         plt.subplot(2,2,4)
         read_areas.plot_timespan(timepoint, times, area_in_time_read, coord, read_channel)
-        read_areas.save_timespan(czi_name, timepoint, coord, area_in_time_read, read_channel, read_channel)
+        read_areas.save_timespan(czi_name, timepoint, coord, area_in_time_read, read_channel, read_channel, date)
     
 
     def plot_full_series(self, coord):
@@ -1091,7 +1101,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         timespan = self.curr_timespan.value()
         class_labels = self.class_labels
         czi_name = self.curr_czi
-        # img_size = self.img_size.text()
+        date = self.curr_date
 
         coords_in_img = db.coords_from_image(img_id_read)
         
@@ -1111,8 +1121,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         # for coord in coords_in_img:
         #     self.plot_full_coord(coord)
-        
-        coords_img = read_areas.timespan_image(coords_in_img, timepoint, img_list_look, radius, timespan, class_labels, read_channel, look_channel, czi_name)
+        coords_img = read_areas.timespan_image(coords_in_img, timepoint, img_list_look, radius, timespan, class_labels, look_channel, read_channel, czi_name, date)        
+        coords_img = read_areas.timespan_image(coords_in_img, timepoint, img_list_read, radius, timespan, class_labels, read_channel, read_channel, czi_name, date)
         # self.detected_coords = coords_img
         print('detected points : ', len(coords_img))
         return
@@ -1126,19 +1136,26 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         look_channel = int(self.curr_look_channel)
         labels = self.class_labels
         czi_name = self.curr_czi
+        date = self.curr_date
         
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
-        imgarr_all = czi_part[0, 0, :, look_channel-1, 0, :, :]
+        imgarr_all_read = czi_part[0, 0, :, read_channel-1, 0, :, :]
+        imgarr_all_look = czi_part[0, 0, :, look_channel-1, 0, :, :]
         
-        img_list = []
+        img_list_read = []
+        img_list_look = []
         
-        for img in imgarr_all:
-            img_list.append(img)
+        for img in imgarr_all_read:
+            img_list_read.append(img)
+
+        for img in imgarr_all_look:
+            img_list_look.append(img)
         
         img_id_list = db.img_ids_by_channel(czi_name, read_channel)
         
-        coords_czi = read_areas.timespan_czi(img_list, img_id_list, radius, timespan, labels, czi_name, read_channel, look_channel)
+        coords_czi = read_areas.timespan_czi(img_list_look, img_id_list, radius, timespan, labels, czi_name, look_channel, read_channel, date)
+        coords_czi = read_areas.timespan_czi(img_list_read, img_id_list, radius, timespan, labels, czi_name, read_channel, read_channel, date)
         # self.detected_coords = coords_czi
         print('detected points : ', len(coords_czi))
         return
