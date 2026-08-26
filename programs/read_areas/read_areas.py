@@ -82,7 +82,7 @@ def save_timespan(czi_name, timepoint, coord, area_in_time, channel_name, read_c
 def plot_timespan(timepoint, times, area_in_time, coord, channel_name):
     # plt.figure()
     plt.title('point ' + str(coord) + ' around frame ' + str(timepoint) + ', channel ' + str(channel_name))
-    plt.xlabel('time')
+    plt.xlabel('frame')
     plt.ylabel('grey values')
     plt.plot(times, area_in_time, label = str(coord))
     plt.vlines(timepoint, ymin = min(area_in_time), ymax = max(area_in_time), colors = 'r', linestyle = '--', linewidth = 1)
@@ -141,25 +141,22 @@ def timespan_image(coords_in_img, timepoint, img_list, radius, timespan, class_l
     for i in range(len(image_in_time)):
         coords_linked.append([coords_of_areas[i], image_in_time[i]])
             
-    return(coords_linked)
+    return(coords_of_areas)
 
 
 
 def timespan_czi(img_list, img_id_list, radius, timespan, class_labels, czi_name, channel_name, read_channel, date):
 
     all_areas = []    
-    timi = 0
-    coords_by_img = db.coords_by_image(czi_name, read_channel)
+    frame = 1
     
-    for img_id in img_id_list:
-        try:
-            times_area = timespan_image(coords_by_img[timi], timi, img_list, radius, timespan, class_labels, channel_name, read_channel, czi_name, date)
-            all_areas.append(times_area)
-            timi += 1
-            print('read image', img_id, '| time in czi:', timi)
-        except IndexError:
-            return(all_areas)
-            break
+    for i in range(len(img_id_list)):
+        points = db.points_in_img(i)
+        areas_frame = timespan_image(points, frame, img_list, radius, timespan, class_labels, channel_name, read_channel, czi_name, date)
+        all_areas += areas_frame
+        frame += 1
+    
+    return(all_areas)
 
 
 def area_detecting(img_list, img_id_list, czi_name, read_channel, date):      # to use in czi_to_coords
@@ -266,7 +263,7 @@ def area_fulltime_czi(img_list_look, radius, img_ids_look, czi_name, read_channe
 def plot_series(timepoint, area_in_time, coord, channel_name):
     # plt.figure()
     plt.title('point ' + str(coord) + ' channel ' + str(channel_name))
-    plt.xlabel('time')
+    plt.xlabel('frame')
     plt.ylabel('grey values')
     plt.plot(area_in_time, label = str(coord))
     plt.vlines(timepoint, ymin = min(area_in_time), ymax = max(area_in_time), colors = 'r', linestyle = '--', linewidth = 1)
@@ -357,7 +354,7 @@ def series_both(coord, img_list_read, img_list_look, read_channel, look_channel,
 
 def plot_series_image(img_id, czi_name, read_channel, look_channel):
     plt.figure()
-    plt.xlabel('time')
+    plt.xlabel('frame')
     plt.ylabel('grey values')
     timepoint = db.get_img_time(img_id)
     read_id = db.img_id_by_channel_time(czi_name, read_channel, timepoint)
