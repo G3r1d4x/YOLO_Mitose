@@ -816,11 +816,18 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     
     coords_of_all = []
     
+    i = 1
     for coordlist in coords_by_img:
         for c in coordlist:
-            db.new_point(c[0], c[1], c[2], c[3], c[4], c[5])
-            coords_of_all.append(c)
-            
+            try:
+                db.new_point(c[0], c[1], c[2], c[3], c[4], c[5])
+                coords_of_all.append(c)
+            except mysql.connector.errors.IntegrityError:
+                print('already saved img ', i)
+                i += 1
+                break
+                
+
     
     
     
