@@ -12,6 +12,8 @@ from ultralytics import YOLO
 # import sys
 # import mysql.connector
 import matplotlib.pyplot as plt
+from matplotlib.widgets import Button
+
 import numpy as np
 import datetime
 
@@ -652,6 +654,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         img_id = self.curr_img_id_read
         timepoint = db.get_img_time(img_id)
         timepoint = int(timepoint)
+        self.timepoint = timepoint
         channel = self.curr_read_channel
         channel = int(channel)
         czi_here = asczi.CziFile(str(self.czi_path))
@@ -677,6 +680,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         img_size = self.img_size.text()
         timepoint = db.get_img_time(img_id)
         timepoint = int(timepoint)
+        self.timepoint = timepoint
         channel = int(channel)
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
@@ -699,16 +703,70 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         point_type = db.type_of_point(coord, img_id)
         point_title = str('channel ' + str(channel) + ' , ' + str(coord) + ' , ' + point_type)
-        # plt.figure()
-        # plt.xlim(0, int(img_size))
-        # plt.ylim(0, int(img_size))
-        # plt.title('channel ' + str(channel) + ' , ' + str(coord) + ' , ' + point_type)
-        # plt.xlabel(str(x_min) + ' - ' + str(x_max))
-        # plt.ylabel(str(y_min) + ' - ' + str(y_max))
-        # plt.imshow(point_arr)
         
         return([point_title, point_arr])
 
+
+    def show_timepoint(self, timepoint, timediff, coord, read_channel, look_channel, radius, img_list_read, img_list_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date):
+        times = []
+        area_in_time_read = []
+        area_in_time_look = []        
+        
+        for t in range(timepoint-timediff, timepoint+timediff+1):
+            times.append(t)
+        for t in range(timepoint-timediff, timepoint+timediff+1):         # +1 to get 2 over t, python is weird
+            try:
+                area_in_t_read = read_areas.read_area(coord, radius, img_list_read[t])
+                area_in_time_read.append(float(np.mean(list(area_in_t_read))))
+                area_in_t_look = read_areas.read_area(coord, radius, img_list_look[t])
+                area_in_time_look.append(float(np.mean(list(area_in_t_look))))
+            except IndexError:
+                break
+
+        point_title_read, point_arr_read = self.prepare_point(coord, read_channel)
+        point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
+
+        self.plot_ol.clear()
+        self.plot_or.clear()
+        self.plot_ul.clear()
+        self.plot_ur.clear()
+        
+        self.plot_ol.set_xlim(0, int(img_size))
+        self.plot_ol.set_ylim(0, int(img_size))
+        self.plot_ol.set_title(point_title_look)
+        self.plot_ol.set_xlabel(str(x_min) + ' - ' + str(x_max))
+        self.plot_ol.set_ylabel(str(y_min) + ' - ' + str(y_max))
+        self.plot_ol.imshow(point_arr_look)
+        
+        self.plot_or.set_xlim(0, int(img_size))
+        self.plot_or.set_ylim(0, int(img_size))
+        self.plot_or.set_title(point_title_read)
+        self.plot_or.set_xlabel(str(x_min) + ' - ' + str(x_max))
+        self.plot_or.set_ylabel(str(y_min) + ' - ' + str(y_max))
+        self.plot_or.imshow(point_arr_read)
+        
+        plt.sca(self.plot_ul)
+        read_areas.plot_timespan(timepoint, times, area_in_time_look, coord, look_channel)
+        
+        plt.sca(self.plot_ur)
+        read_areas.plot_timespan(timepoint, times, area_in_time_read, coord, read_channel)
+        
+        self.title_obj.set_text(czi_name + '\n frame ' + str(timepoint) + ' , ' + str(coord) + ' , ' + point_type)
+        
+        self.plots.canvas.draw_idle()
+        self.plots.canvas.flush_events()
+                
+    
+    def prev_timepoint(self, timediff, coord, read_channel, look_channel, radius, img_list_read, img_list_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date):
+        self.timepoint -= 1
+        self.show_timepoint(self.timepoint, timediff, coord, read_channel, look_channel, radius, img_list_read, img_list_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date)
+
+    
+    def next_timepoint(self, timediff, coord, read_channel, look_channel, radius, img_list_read, img_list_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date):
+        self.timepoint += 1
+        self.show_timepoint(self.timepoint, timediff, coord, read_channel, look_channel, radius, img_list_read, img_list_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date)
+
+    
     
     def plot_full_coord(self, coord):
         self.set_channels()
@@ -720,16 +778,13 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         img_id_read = self.curr_img_id_read
         img_id_look = self.curr_img_id_look
         timepoint = db.get_img_time(img_id_look)
+        self.timepoint = timepoint
         timespan = self.curr_timespan.value()
         timediff = int(timespan/2)
         img_size = self.img_size.text()
         radius = self.curr_radius.value()
         point_type = db.type_of_point(coord, img_id_read)
         date = self.curr_date
-        
-        times = []
-        for t in range(timepoint-timediff, timepoint+timediff+1):         # +1 to get 2 over t, python is weird
-            times.append(t)
         
         # from gui
         czi_here = asczi.CziFile(str(self.czi_path))
@@ -743,64 +798,35 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         y_min = int(coord[1]) - add_width
         y_max = int(coord[1]) + add_width
         
-        img_list_read = []
-        img_list_look = []
+        img_list_read = list(imgarr_all_read)
+        img_list_look = list(imgarr_all_look)
+ 
         
-        for img in imgarr_all_read:
-            img_list_read.append(img)
-        
-        for img in imgarr_all_look:
-            img_list_look.append(img)
-        
-        area_in_time_read = []
-        area_in_time_look = []
-        
-        # from read_areas.timespan_area
-        for t in range(timepoint-timediff, timepoint+timediff+1):         # +1 to get 2 over t, python is weird
-            try:
-                area_in_t_read = read_areas.read_area(coord, radius, img_list_read[t])
-                area_in_time_read.append(float(np.mean(list(area_in_t_read))))
-                area_in_t_look = read_areas.read_area(coord, radius, img_list_look[t])
-                area_in_time_look.append(float(np.mean(list(area_in_t_look))))
-            except IndexError:
-                break
-
-
-        point_title_read, point_arr_read = self.prepare_point(coord, read_channel)
-        point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
-        
-        plt.figure(figsize=(25, 10))	# plotting step by step after figure() works
-        plt.title(czi_name + '\n frame ' + str(timepoint) + ' , ' + str(coord) + ' , ' + point_type , fontsize = 20)
-        plt.axis('off')
+        fig = plt.figure(figsize=(25, 10))    	# plotting step by step after figure() works
+        self.plots = fig
+        self.title_obj = fig.suptitle(czi_name + '\n frame ' + str(timepoint) + ' , ' + str(coord) + ' , ' + point_type, fontsize=20)
+        # fig.axis('off')
         
         
-        plt.subplot(2,2,1)
-        plt.xlim(0, int(img_size))
-        plt.ylim(0, int(img_size))
-        plt.title(point_title_look)
-        plt.xlabel(str(x_min) + ' - ' + str(x_max))
-        plt.ylabel(str(y_min) + ' - ' + str(y_max))
-        plt.imshow(point_arr_look)
+        self.plot_ol  = fig.add_subplot(2, 2, 1)
+        self.plot_or  = fig.add_subplot(2, 2, 2)
+        self.plot_ul = fig.add_subplot(2, 2, 3)
+        self.plot_ur = fig.add_subplot(2, 2, 4)
         
-        plt.subplot(2,2,2)
-        plt.xlim(0, int(img_size))
-        plt.ylim(0, int(img_size))
-        plt.title(point_title_read)
-        plt.xlabel(str(x_min) + ' - ' + str(x_max))
-        plt.ylabel(str(y_min) + ' - ' + str(y_max))
-        plt.imshow(point_arr_read)
+        # 2 buttons, left back, right next
+        self.ax_prev = plt.axes((0.05, 0.5, 0.05, 0.075))
+        self.butt_prev = Button(self.ax_prev, 'Previous')
+        self.butt_prev.on_clicked(lambda event: self.prev_timepoint(timediff, coord, read_channel, look_channel, radius, img_list_read, img_list_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date))
         
-        # problem with plot_timespan, creates own figure
-        # nvm, plot after figure works
+        self.ax_next = plt.axes((0.9, 0.5, 0.05, 0.075))
+        self.butt_next = Button(self.ax_next, 'Next')
+        self.butt_next.on_clicked(lambda event: self.next_timepoint(timediff, coord, read_channel, look_channel, radius, img_list_read, img_list_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date))
         
-        plt.subplot(2,2,3)
-        read_areas.plot_timespan(timepoint, times, area_in_time_look, coord, look_channel)
-        read_areas.save_timespan(czi_name, timepoint, coord, area_in_time_look, look_channel, read_channel, date)
+        self.show_timepoint(timepoint, timediff, coord, read_channel, look_channel, radius, img_list_read, img_list_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date)
         
-        plt.subplot(2,2,4)
-        read_areas.plot_timespan(timepoint, times, area_in_time_read, coord, read_channel)
-        read_areas.save_timespan(czi_name, timepoint, coord, area_in_time_read, read_channel, read_channel, date)
-    
+        
+        
+        
 
     def plot_full_series(self, coord):
         self.set_channels()
@@ -812,6 +838,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         img_id_read = self.curr_img_id_read
         img_id_look = self.curr_img_id_look
         timepoint = db.get_img_time(img_id_look)
+        self.timepoint = timepoint
         img_size = self.img_size.text()
         point_type = db.type_of_point(coord, img_id_read)
 
@@ -1118,13 +1145,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
         for img in imgarr_all_look:
             img_list_look.append(img)
-        
-        # for coord in coords_in_img:
-        #     self.plot_full_coord(coord)
-        coords_img = read_areas.timespan_image(coords_in_img, timepoint, img_list_look, radius, timespan, class_labels, look_channel, read_channel, czi_name, date)        
-        coords_img = read_areas.timespan_image(coords_in_img, timepoint, img_list_read, radius, timespan, class_labels, read_channel, read_channel, czi_name, date)
+
+        coords_img_look = read_areas.timespan_image(coords_in_img, timepoint, img_list_look, radius, timespan, class_labels, look_channel, read_channel, czi_name, date)        
+        coords_img_read = read_areas.timespan_image(coords_in_img, timepoint, img_list_read, radius, timespan, class_labels, read_channel, read_channel, czi_name, date)
         # self.detected_coords = coords_img
-        print('detected points : ', len(coords_img))
+        print('detected points : ', len(coords_img_look))
         return
         
         
@@ -1154,10 +1179,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         img_id_list = db.img_ids_by_channel(czi_name, read_channel)
         
-        coords_czi = read_areas.timespan_czi(img_list_look, img_id_list, radius, timespan, labels, czi_name, look_channel, read_channel, date)
-        coords_czi = read_areas.timespan_czi(img_list_read, img_id_list, radius, timespan, labels, czi_name, read_channel, read_channel, date)
+        coords_czi_read = read_areas.timespan_czi(img_list_look, img_id_list, radius, timespan, labels, czi_name, look_channel, read_channel, date)
+        coords_czi_look = read_areas.timespan_czi(img_list_read, img_id_list, radius, timespan, labels, czi_name, read_channel, read_channel, date)
         # self.detected_coords = coords_czi
-        print('detected points : ', len(coords_czi))
+        print('detected points : ', len(coords_czi_look))
         return
 
 
