@@ -875,7 +875,9 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
                 german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
                 ws_look.append([point_id, coord[1][0] , coord[1][1]] + german_row)
     wb.save(str(csv_name_base + 'point_data_' + today + '.xlsx'))
-  
+
+    read_areas.timespan_czi(img_list_look, img_id_look, radius, timespan, class_labels, czi_name, look_channel, read_channel, today)        
+    read_areas.timespan_czi(img_list_read, img_id_read, radius, timespan, class_labels, czi_name, read_channel, read_channel, today)
 
     print('saved ', czi_name)
     # db.all_db_csv(data_path)
