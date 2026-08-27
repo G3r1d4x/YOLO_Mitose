@@ -88,7 +88,8 @@ def plot_timespan(timepoint, times, area_in_time, coord, channel_name):
     plt.vlines(timepoint, ymin = min(area_in_time), ymax = max(area_in_time), colors = 'r', linestyle = '--', linewidth = 1)
     plt.grid(linewidth = 0.3)
 
-def timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel, date):       # fo specific occurence
+def timespan_area_save(coord, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel, date):       # fo specific occurence
+
     area_in_time = []
     timepoint = int(timepoint)
     timediff = int(timespan/2)
@@ -105,6 +106,23 @@ def timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channe
 
     return(area_in_time)
 
+def timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel, date):       # fo specific occurence
+
+    area_in_time = []
+    timepoint = int(timepoint)
+    timediff = int(timespan/2)
+    times = []
+    for t in range(timepoint-timediff, timepoint+timediff+1):         # +1 to get 2 over t, python is weird
+        times.append(t)
+        try:
+            area_in_t = read_area(coord, radius, img_list[t])
+            area_in_time.append(float(np.mean(list(area_in_t))))
+        except IndexError:
+            break
+    print('area in channel ' , channel_name, ', frame ', timepoint, coord, ' : ' , area_in_time)  
+
+    return(area_in_time)
+
 def timespan_area_both(coord, img_list_read, img_list_look, czi_name, read_channel, look_channel, radius, timepoint, timespan, date):
     img_list_list = [img_list_read, img_list_look]
     channel_list = [read_channel, look_channel]
@@ -115,51 +133,90 @@ def timespan_area_both(coord, img_list_read, img_list_look, czi_name, read_chann
         timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel, date)
         
 
-
-
 def timespan_image(coords_in_img, timepoint, img_list, radius, timespan, class_labels, channel_name, read_channel, czi_name, date):
+    
+    csv_name_base = str(data_path/('timeseries_' + czi_name[:-4] + '_'))
+    csv_path = str(csv_name_base + 'point_data_' + date + '.xlsx')
+    wb = openpyxl.load_workbook(csv_path)
+    slidename = str('timespans channel ' + str(channel_name))
+    while True:
+        try:
+            ws_spans = wb[slidename]
+            break
+        except:     # doesnt exist
+            ws_spans = wb.create_sheet(slidename)
+            ws_spans.append(['point id', 'coord x','y', 'grey values'])
+            break
+
+    
     # coords_in_img = coords_by_img[timepoint-1]
     image_in_time = []
-    coords_of_areas = []
+    # coords_of_areas = []
     
     for c in coords_in_img:
-        while True:
-            try:
-                id_read = db.img_id_by_channel_time(czi_name, read_channel, timepoint)
-                type_here = db.type_of_point(c, id_read)
-                if type_here in class_labels:
-                    area_in_t = timespan_area(c, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel, date)
-                    image_in_time.append(area_in_t)
-                    coords_of_areas.append(c)
-                break
-                    
-            except:
-                coords_of_areas.append([])
-                break
-  
-    return(coords_of_areas)
+        try:
+            id_read = db.img_id_by_channel_time(czi_name, read_channel, timepoint)
+            type_here = db.type_of_point(c, id_read)
+            if type_here in class_labels:
+                point_id = db.get_point_id(c, id_read)
+                area_in_t = timespan_area(c, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel, date)
+                saved_values = [point_id, c[0], c[1]] + area_in_t
+                image_in_time.append(saved_values)
+        except Exception:
+            image_in_time.append([])
+            
+    for point_values in image_in_time:
+        for i in range(len(point_values)):
+            cellref = ws_spans.cell(row = (int(point_values[0]) + 1), column = i+1)
+            cellref.value = point_values[i]
+    
+    wb.save(csv_path)
+    return(image_in_time)
 
 
 
 def timespan_czi(img_list, img_id_list, radius, timespan, class_labels, czi_name, channel_name, read_channel, date):
 
+    csv_name_base = str(data_path/('timeseries_' + czi_name[:-4] + '_'))
+    csv_path = str(csv_name_base + 'point_data_' + date + '.xlsx')
+    wb = openpyxl.load_workbook(csv_path)
+    slidename = str('timespans channel ' + str(channel_name))
+    while True:
+        try:
+            ws_spans = wb[slidename]
+            break
+        except:     # doesnt exist
+            ws_spans = wb.create_sheet(slidename)
+            ws_spans.append(['point id', 'coord x','y', 'grey values'])
+            break
+    
+
     all_areas = []    
     frame = 1
     
-    for i in range(len(img_id_list)):
-        points = db.points_in_img(i)
-        for c in points:
+    for i in img_id_list:
+        coords_in_img = db.points_in_img(i)
+        for c in coords_in_img:
             try:
-                area_in_c = timespan_area(c, img_list, radius, frame, timespan, czi_name, channel_name, read_channel, date)
-                all_areas.append(area_in_c)
+        		    id_read = db.img_id_by_channel_time(czi_name, read_channel, frame)
+        		    type_here = db.type_of_point(c, id_read)
+        		    if type_here in class_labels:
+        		        point_id = db.get_point_id(c, id_read)
+        		        area_in_t = timespan_area(c, img_list, radius, frame, timespan, czi_name, channel_name, read_channel, date)
+        		        saved_values = [point_id, c[0], c[1]] + area_in_t
+        		        all_areas.append(saved_values)
             except:
                 all_areas.append([])
-        
-        # areas_frame = timespan_image(points, frame, img_list, radius, timespan, class_labels, channel_name, read_channel, czi_name, date)
-        # all_areas += areas_frame
-        
         frame += 1
+
     
+    for point_values in all_areas:
+        for i in range(len(point_values)):
+            cellref = ws_spans.cell(row = (int(point_values[0]) + 1), column = i+1)
+            cellref.value = point_values[i]
+    
+    wb.save(csv_path)
+    print()
     return(all_areas)
 
 
