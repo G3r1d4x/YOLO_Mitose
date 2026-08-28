@@ -28,7 +28,7 @@ def rgb_split(img_list):        # img_list = array of arrays
     
         rgb_list.append(imback)
     
-        cv2.destroyAllWindows()             # aus zwischenspeicher gelöscht
+        # cv2.destroyAllWindows()             # aus zwischenspeicher gelöscht
     
         image1 = image2
         image2 = image3
@@ -38,6 +38,24 @@ def rgb_split(img_list):        # img_list = array of arrays
             
     return(rgb_list)
     
+def rgb_split_solo(img_list, timepoint):        # timepoint as 1 = [0]
+
+    im1 = img_list[timepoint-1]
+    im2 = img_list[timepoint]
+    im3 = img_list[timepoint+1]
+ 
+    image1 = cv2.cvtColor(im1, cv2.COLOR_GRAY2RGB)
+    image2 = cv2.cvtColor(im2, cv2.COLOR_GRAY2RGB)
+    image3 = cv2.cvtColor(im3, cv2.COLOR_GRAY2RGB)
+
+    (b1, g1, r1) = cv2.split(image1)
+    (b2, g2, r2) = cv2.split(image2)
+    (b3, g3, r3) = cv2.split(image3)
+
+    imback = cv2.merge([b3,g2,r1])
+
+    return(imback)
+
 
 def rgbsplitsave(von, hin):
     namelist=[]
@@ -69,7 +87,7 @@ def rgbsplitsave(von, hin):
 
         imback1 = cv2.merge([r1,g2,b3])     # überlagertes bild
         
-        cv2.imwrite((hin) / ('rgb_' + namelistshort[i-2]) , imback1)    # (name, file) i-2 für name der ersten zusammengelegten
+        cv2.imwrite((hin) / ('small_data/rgb_' + namelistshort[i-2]) , imback1)    # (name, file) i-2 für name der ersten zusammengelegten
         
         cv2.destroyAllWindows()             # aus zwischenspeicher gelöscht
 
