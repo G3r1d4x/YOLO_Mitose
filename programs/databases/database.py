@@ -1,7 +1,7 @@
 import mysql.connector
 import time
+from datetime import datetime
 import csv
-
 import atexit
 import ast
 
@@ -19,17 +19,72 @@ while True:
         
         break
     except Exception:
-        x += 1
-        time.sleep(5)
+        print('Loading ', end='')
+        for x in range(16):
+            print('#', end='')
+            time.sleep(5)    
+            if x == 15:
+                break
+            x += 1
 
-        print('Loading ' + x*'#', end="\r")
-        if x == 45:
-            break
+        
     # except mysql.connector.Error as e:
     #     print(e)
     
 cur = conn.cursor(buffered = True)
 atexit.register(lambda: (cur.close(), conn.close()))
+
+# def setup_db(czi_name):
+#     while True:
+#         try:
+#             conn = mysql.connector.connect(
+#                 host = 'localhost',
+#                 user = 'local_user',
+#                 password = 'wordpass',
+#                 autocommit = False,
+#                 connection_timeout = 10,      # autokills after 10s no progress
+#                 use_pure = True)
+                
+#         except Exception:
+#             break
+
+#     cur = conn.cursor(buffered = True)
+
+#     date_time = datetime.today().strftime('%Y%m%d_%H%M%S')    
+#     database_name = czi_name + '_' + str(date_time)
+#     create_prompt = str('CREATE DATABASE IF NOT EXISTS czi_' + date_time)
+#     cur.execute(create_prompt)      # has ProgrammingError: Access denied for user 'local_user'@'%' to database 'czi_20260822_175224'
+#     # further use for privileg on ukj
+#     print('Database', database_name + 'created successfully')
+    
+
+# to save databese
+# mysqldump -u local_user -p wordpass database_name table_name > str(path + database_name + '.sql')
+# needs input wordpass      # in console or doable in gui?
+
+# def save_all
+    # mkdir database_name
+    # mysqldump ... table_name = czis ...
+
+
+# or use external program
+# https://www.geeksforgeeks.org/sql/database-backup-from-mysql/
+# mysql workbench
+# file system snapshot
+
+
+# https://blogs.oracle.com/mysql/mysql-basics-backup-restore
+# mysql shell
+# simple shell
+# mysqlsh local_user@localhost
+# util.dumpInstance("/path/to/backup-folder")
+# util.dumpSchemas(["school"], "/path/to/backup-folder")
+# load:
+# util.loadDump("/path/to/backup-folder")
+
+# add as buttons/search
+# add above input
+
 
 
 def drop_table(table_name):
@@ -345,7 +400,7 @@ def img_ids_by_channel(czi_name, read_channel):
     conn.commit()
     return clean_rows
 
-def img_id_channel_time(czi_name, channel_name, timepoint):
+def img_id_by_channel_time(czi_name, channel_name, timepoint):
     query = """
         SELECT img_id
         FROM images
@@ -780,7 +835,7 @@ def points_for_list(czi_name):
     
     all_points = []
     for i in range(len(ids)):
-        full_point = list(ids[i]) + [x_coords[i]] + [y_coords[i]] + list(times[i])
+        full_point = list(list([x_coords[i]]) + list([y_coords[i]]) + list(ids[i])) + list(times[i])
         all_points.append(list(full_point))
     return(all_points)
 
