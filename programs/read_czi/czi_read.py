@@ -80,7 +80,7 @@ def czi_read(czi_name, data_path):
 def czisave_gui(czi_name, data_path):
     while True:        
         czi_path = data_path/str(czi_name)
-        save_path = data_path/'pics_data'/czi_name
+        save_path = data_path/'small_data/pics_data'/czi_name
         
         while True:
             try:
@@ -110,7 +110,7 @@ def czisave_gui(czi_name, data_path):
                     
                     for t in range(time):
                         img = Image.fromarray(channel_imgarr_all[t]*100)
-                        img_name = ('pic_'+str(int(t+1)).zfill(4))
+                        img_name = ('frame_'+str(int(t+1)).zfill(4))
                         save_name = ('/' + img_name + '.png')
                         img.save(str(channel_path) +  save_name)
                         db.new_img(img_name, channel, t, czi_name, czi_id)
@@ -126,7 +126,7 @@ def czisave_gui(czi_name, data_path):
 def czisave(czi_name, data_path):
     while True:        
         czi_path = data_path/str(czi_name)
-        save_path = data_path/'pics_data'/czi_name
+        save_path = data_path/'small_data/pics_data'/czi_name
         
         while True:
             try:
