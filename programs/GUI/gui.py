@@ -58,9 +58,9 @@ class text_console(qcore.QObject):
 
 base = ['', 'Full function', 'Single czi', 'Look at images']
 
-read_funcs = ['czi to timeseries', 'czi to coords', 'save_czi', 'read_czi', 'rgb_split', 'pic_split', 'coords'] 
+read_funcs = ['czi to timeseries', 'czi to coords', 'read_czi', 'save_czi', 'rgb_split', 'pic_split', 'coords'] 
 
-look_funcs = ['single area', 'areas of image', 'areas of czi', 'points by type', 'timeseries point', 'timeseries images', 'timeseries czi']
+look_funcs = ['single area', 'areas of image', 'areas of czi', 'timeseries point', 'timeseries images', 'timeseries czi']   # , 'points by type'
 
 class MainWindow(qwid.QMainWindow):     # to start window and use functions on self
     def __init__(self, choosings):     # start
@@ -72,7 +72,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_read_channel = 2
         self.curr_look_channel = 1
         self.curr_img = None
-        self.curr_frame = None
+        self.timepoint = None
         self.curr_img_id_read = None
         self.curr_img_id_look = None
         self.curr_tile = None
@@ -113,9 +113,9 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         self.func_list = qwid.QComboBox()       # read or look
         self.sub_func_list = qwid.QComboBox()   # depend on first
-        self.sub_func_list.currentTextChanged.connect(self.select_czi_function)     # type: PyQt5.QtCore.QMetaObject.Connection
+        # self.sub_func_list.currentTextChanged.connect(self.select_czi_function)     # type: PyQt5.QtCore.QMetaObject.Connection
         # elif look
-        self.sub_func_list.currentTextChanged.connect(self.select_look_function)
+        # self.sub_func_list.currentTextChanged.connect(self.select_look_function)
         # elif look
         # full_process
         
@@ -230,7 +230,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         # self.load_labels.clicked.connect(self.append_label)          # get function
         
         
-        self.display_date = qwid.QLineEdit()
+        
 
         self.new_label = qwid.QLineEdit()
         self.new_label.returnPressed.connect(self.append_label)
@@ -243,6 +243,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.del_labels = qwid.QPushButton('Delete labels')      # open directory
         self.del_labels.clicked.connect(self.clear_labels)
 
+        self.display_date = qwid.QSpinBox()
+        self.display_date.setMaximum(29991231)
         self.curr_confi = qwid.QSpinBox()
         self.curr_radius = qwid.QSpinBox()
         self.curr_timespan = qwid.QSpinBox()
@@ -343,6 +345,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.time_length_display = qwid.QLineEdit()
         self.time_length_display.setReadOnly(True)
         self.layoutUR.addWidget(self.time_length_display, 1, 1)
+        
 
         img_id_text = qwid.QLabel('Current Image ID : ')
         self.layoutUR.addWidget(img_id_text, 2, 0)
@@ -350,17 +353,23 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.img_id_display.setReadOnly(True)
         self.layoutUR.addWidget(self.img_id_display, 2, 1)
         
+        frame_text = qwid.QLabel('Current Frame : ')
+        self.layoutUR.addWidget(frame_text, 3, 0)
+        self.frame_display = qwid.QLineEdit()
+        self.frame_display.setReadOnly(True)
+        self.layoutUR.addWidget(self.frame_display, 3, 1)
+        
         time_text = qwid.QLabel('Time in min : ')
-        self.layoutUR.addWidget(time_text, 3, 0)
+        self.layoutUR.addWidget(time_text, 4, 0)
         self.time_display = qwid.QLineEdit()
         self.time_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.time_display, 3, 1)
+        self.layoutUR.addWidget(self.time_display, 4, 1)
         
-        tile_id_text = qwid.QLabel('Current Tile ID : ')
-        self.layoutUR.addWidget(tile_id_text, 4, 0)
-        self.tile_id_display = qwid.QLineEdit()
-        self.tile_id_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.tile_id_display, 4, 1)
+        # tile_id_text = qwid.QLabel('Current Tile ID : ')
+        # self.layoutUR.addWidget(tile_id_text, 4, 0)
+        # self.tile_id_display = qwid.QLineEdit()
+        # self.tile_id_display.setReadOnly(True)
+        # self.layoutUR.addWidget(self.tile_id_display, 4, 1)
         
         modelname_text = qwid.QLabel('Current yolo model : ')
         self.layoutUR.addWidget(modelname_text, 5, 0)
@@ -389,7 +398,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_radius.setValue(3)
         self.curr_timespan.setValue(7)
         self.img_size.setValue(100)
-        self.display_date.setText(datetime.datetime.today().strftime('%Y%m%d'))
+        self.display_date.setValue(int(self.curr_date))
 
         # final layout
 
@@ -419,6 +428,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.sub_func_list.addItems(read_funcs)
 
         elif chosen_func == 'Look at images':
+            self.browse_czi()
+            self.channel_choice()
             self.sub_func_list.addItems(look_funcs)
             
         elif chosen_func == 'Full function':
@@ -427,53 +438,53 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.sub_func_list.addItem('Full function')
             
 
-    def select_data(self, chosen_data):
-        # import programs.databases.database as db    # for use in main
+    # def select_data(self, chosen_data):
+    #     # import programs.databases.database as db    # for use in main
 
-        if chosen_data == 1:
-            print('Choose CZI , Channel, model')
-            self.browse_czi()
-            self.channel_choice()
+    #     if chosen_data == 1:
+    #         print('Choose CZI , Channel, model')
+    #         self.browse_czi()
+    #         self.channel_choice()
 
-        elif chosen_data == 2:
-            print('Choose CZI')
-            # self.select_czi()
-            self.browse_czi
-            # self.channel_choice()
-        elif chosen_data in (3, 4):
-            print('Choose CZI , Channel')
-            self.browse_czi()
-            self.channel_choice()
-            # self.select_img()            
-        elif chosen_data == 5:
-            print('Choose CZI , Channel , Image , Tile')
-            self.browse_czi()
-            self.channel_choice()
+    #     elif chosen_data == 2:
+    #         print('Choose CZI')
+    #         # self.select_czi()
+    #         self.browse_czi
+    #         # self.channel_choice()
+    #     elif chosen_data in (3, 4):
+    #         print('Choose CZI , Channel')
+    #         self.browse_czi()
+    #         self.channel_choice()
+    #         # self.select_img()            
+    #     elif chosen_data == 5:
+    #         print('Choose CZI , Channel , Image , Tile')
+    #         self.browse_czi()
+    #         self.channel_choice()
         
-        elif chosen_data == 6:
-            print('Choose CZI, Image, Tile, Channel, model')
-            self.browse_czi()
-            self.channel_choice()
+    #     elif chosen_data == 6:
+    #         print('Choose CZI, Image, Tile, Channel, model')
+    #         self.browse_czi()
+    #         self.channel_choice()
             
-        elif chosen_data == 7:
-            print('Choose CZI, Channel, label, radius, timespan')
-            self.browse_czi()
-            self.channel_choice()
+    #     elif chosen_data == 7:
+    #         print('Choose CZI, Channel, label, radius, timespan')
+    #         self.browse_czi()
+    #         self.channel_choice()
         
-        elif chosen_data == 8:
-            print('Choose CZI, Channel, Image, label, radius, timespan')
-            self.browse_czi()
-            self.channel_choice()
+    #     elif chosen_data == 8:
+    #         print('Choose CZI, Channel, Image, label, radius, timespan')
+    #         self.browse_czi()
+    #         self.channel_choice()
             
-        elif chosen_data == 9:
-            print('Choose CZI , Channel, label, radius, timespan, coords')
-            self.browse_czi()
-            self.channel_choice()
+    #     elif chosen_data == 9:
+    #         print('Choose CZI , Channel, label, radius, timespan, coords')
+    #         self.browse_czi()
+    #         self.channel_choice()
             
-        elif chosen_data == 10:
-            print('Choose CZI , Channel , Label')
-            self.browse_czi()
-            self.channel_choice()
+    #     elif chosen_data == 10:
+    #         print('Choose CZI , Channel , Label')
+    #         self.browse_czi()
+    #         self.channel_choice()
 
 
     # select browse
@@ -486,7 +497,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             czi_here = asczi.CziFile(str(self.full_path))
             time_czi = czi_here.get_dims_shape()[0]['T'][1]
             self.time_length_display.setText(str(time_czi))
-            self.func_data_list.clicked.connect(self.compare_channels)
+            # self.func_data_list.clicked.connect(self.compare_channels)
             
 
     def load_imgs(self):
@@ -516,6 +527,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         frame_time = float(db.czi_frametime(self.curr_czi))
         self.curr_time = float(id_in_czi * frame_time)      # from metadata
         self.img_id_display.setText(str(self.curr_img_id_read))
+        self.frame_display.setText(str(int(id_in_czi)))
         self.time_display.setText(str(self.curr_time))
         print(self.curr_img)
         
@@ -884,45 +896,45 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
 
-    def select_czi_function(self, chosen_czi_func):
-        if chosen_czi_func == 'czi to coords':
-            self.select_data(1)
+    # def select_czi_function(self, chosen_czi_func):
+    #     if chosen_czi_func == 'czi to coords':
+    #         self.select_data(1)
 
-        elif chosen_czi_func == 'read_czi':
-            self.select_data(2)
+    #     elif chosen_czi_func == 'read_czi':
+    #         self.select_data(2)
             
-        elif chosen_czi_func == 'save_czi':
-            self.select_data(2)
+    #     elif chosen_czi_func == 'save_czi':
+    #         self.select_data(2)
         
-        elif chosen_czi_func == 'rgb_split':
-            self.select_data(3)
+    #     elif chosen_czi_func == 'rgb_split':
+    #         self.select_data(3)
         
-        elif chosen_czi_func == 'pic_split':
-            self.select_data(4)
+    #     elif chosen_czi_func == 'pic_split':
+    #         self.select_data(4)
         
-        elif chosen_czi_func == 'yolo':
-            self.select_data(5)
+    #     elif chosen_czi_func == 'yolo':
+    #         self.select_data(5)
         
-        elif chosen_czi_func == 'coords':
-            self.select_data(6)
+    #     elif chosen_czi_func == 'coords':
+    #         self.select_data(6)
          
 
 
-    # look funcs
+    # # look funcs
     
 
-    def select_look_function(self, chosen_look_func):
-        if chosen_look_func == 'areas of czi':
-            self.select_data(7)         # only czi
+    # def select_look_function(self, chosen_look_func):
+    #     if chosen_look_func == 'areas of czi':
+    #         self.select_data(7)         # only czi
             
-        elif chosen_look_func == 'areas of image':
-            self.select_data(8)         # czi amd img
+    #     elif chosen_look_func == 'areas of image':
+    #         self.select_data(8)         # czi amd img
         
-        elif chosen_look_func == 'single area':
-            self.select_data(9)         # needs new coords
+    #     elif chosen_look_func == 'single area':
+    #         self.select_data(9)         # needs new coords
         
-        elif chosen_look_func == 'points by type':
-            self.select_data(10)         # needs new coords
+    #     elif chosen_look_func == 'points by type':
+    #         self.select_data(10)         # needs new coords
         
         
     def browse_models(self):
@@ -1272,19 +1284,19 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
     def start_chosen(self):
         chosen_func = self.sub_func_list.currentText()
         if chosen_func == 'czi to timeseries':
-            self.compare_channels
+            # self.compare_channels
             self.czi_to_series_gui()
         
         elif chosen_func == 'czi to coords':
-            self.compare_channels
+            # self.compare_channels
             self.coords_of_czi_gui()
             
         elif chosen_func == 'read_czi':
-            self.compare_channels()
+            # self.compare_channels()
             self.czi_read_gui()
             
         elif chosen_func == 'save_czi':
-            self.compare_channels()
+            # self.compare_channels()
             self.czi_save_gui()
         
         elif chosen_func == 'rgb_split':
@@ -1308,9 +1320,9 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         elif chosen_func == 'single area':
             self.timespan_area_gui()         # needs new coords
 
-        elif chosen_func == 'points by type':
-            label = self.class_labels
-            db.points_by_type(label)         # needs new coords
+        # elif chosen_func == 'points by type':
+        #     label = self.class_labels
+        #     db.points_by_type(label)         # needs new coords
             
         elif chosen_func == 'timeseries czi':
             self.fulltime_czi_gui()         # needs new coords
