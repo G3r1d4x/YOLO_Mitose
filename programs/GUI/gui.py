@@ -684,9 +684,37 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         plt.imshow(imgarr_rgb_clipped)
         
         return
-        
-
+    
+    
+    
     def prepare_point(self, coord, channel):
+        self.set_channels()
+        img_id = self.curr_img_id_read
+        img_size = self.img_size.text()
+        timepoint = self.timepoint
+        channel = int(channel)
+        czi_here = asczi.CziFile(str(self.czi_path))
+        czi_part, _ = czi_here.read_image()
+        # imgarr_here = czi_part[0, 0, (timepoint-1) , (channel-1), 0, :, ]
+        
+        imgarr = czi_part[0, 0, timepoint, (channel-1), 0, :, ]
+
+        add_width = int(int(img_size)/2)
+        x_min = int(coord[0]) - add_width
+        x_max = int(coord[0]) + add_width
+        y_min = int(coord[1]) - add_width
+        y_max = int(coord[1]) + add_width
+        
+        point_arr = imgarr[y_min:y_max , x_min:x_max]
+        
+        point_type = db.type_of_point(coord, img_id)
+        point_title = str('channel ' + str(channel) + ' , ' + str(coord) + ' , ' + point_type)
+        
+        return([point_title, point_arr])
+    
+
+
+    def prepare_point_rgb(self, coord, channel):
         self.set_channels()
         img_id = self.curr_img_id_read
         img_size = self.img_size.text()
@@ -734,7 +762,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             except IndexError:
                 break
 
-        point_title_read, point_arr_read = self.prepare_point(coord, read_channel)
+        point_title_read, point_arr_read = self.prepare_point_rgb(coord, read_channel)
         point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
 
         self.plot_ol.clear()
@@ -747,7 +775,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.plot_ol.set_title(point_title_look)
         self.plot_ol.set_xlabel(str(x_min) + ' - ' + str(x_max))
         self.plot_ol.set_ylabel(str(y_min) + ' - ' + str(y_max))
-        self.plot_ol.imshow(point_arr_look)
+        self.plot_ol.imshow(point_arr_look, cmap = 'gray')
         
         self.plot_or.set_xlim(0, int(img_size))
         self.plot_or.set_ylim(0, int(img_size))
@@ -796,7 +824,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         img_size = self.img_size.text()
         radius = self.curr_radius.value()
         point_type = db.type_of_point(coord, img_id_read)
-        date = self.curr_date
+        date = self.display_date.text()
         
         # from gui
         czi_here = asczi.CziFile(str(self.czi_path))
@@ -839,6 +867,62 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         
         
+    def show_timeseries(self, coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date):
+
+        timepoint = self.timepoint
+        area_in_time_read = db.series_from_here(coord, img_id_read)
+        area_in_time_look = db.series_from_here(coord, img_id_look)
+        
+        point_title_read, point_arr_read = self.prepare_point_rgb(coord, read_channel)
+        point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
+
+        self.plot_ol.clear()
+        self.plot_or.clear()
+        self.plot_ul.clear()
+        self.plot_ur.clear()
+        
+        self.plot_ol.set_xlim(0, int(img_size))
+        self.plot_ol.set_ylim(0, int(img_size))
+        self.plot_ol.set_title(point_title_look)
+        self.plot_ol.set_xlabel(str(x_min) + ' - ' + str(x_max))
+        self.plot_ol.set_ylabel(str(y_min) + ' - ' + str(y_max))
+        self.plot_ol.imshow(point_arr_look)
+        
+        self.plot_or.set_xlim(0, int(img_size))
+        self.plot_or.set_ylim(0, int(img_size))
+        self.plot_or.set_title(point_title_read)
+        self.plot_or.set_xlabel(str(x_min) + ' - ' + str(x_max))
+        self.plot_or.set_ylabel(str(y_min) + ' - ' + str(y_max))
+        self.plot_or.imshow(point_arr_read)
+        
+        plt.sca(self.plot_ul)
+        read_areas.plot_series(timepoint, area_in_time_look, coord, look_channel)
+        
+        plt.sca(self.plot_ur)
+        read_areas.plot_series(timepoint, area_in_time_read, coord, read_channel)
+        
+        self.title_obj.set_text(czi_name + '\n frame ' + str(timepoint) + ' , ' + str(coord) + ' , ' + point_type)
+        
+        self.plots.canvas.draw_idle()
+        self.plots.canvas.flush_events()
+        
+        
+    
+    # test area for buttons
+    
+    def prev_point_image(self, coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, len_czi, point_type, img_size, x_min, x_max, y_min, y_max, date):
+        self.timepoint -= 1
+        if self.timepoint == 0:
+            self.timepoint = len_czi -4 
+        self.show_timeseries(coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date)
+
+
+    def next_point_image(self, coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, len_czi, point_type, img_size, x_min, x_max, y_min, y_max, date):
+        self.timepoint += 1
+        if self.timepoint == len_czi -3:
+            self.timepoint = 1
+        self.show_timeseries(coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date)
+
 
     def plot_full_series(self, coord):
         self.set_channels()
@@ -853,45 +937,49 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.timepoint = timepoint
         img_size = self.img_size.text()
         point_type = db.type_of_point(coord, img_id_read)
-
+        radius = self.curr_radius.value()
+        date = self.display_date.text()
+        
+        
+        czi_here = asczi.CziFile(str(self.czi_path))
+        len_czi = czi_here.get_dims_shape()[0]['T'][1]
+        
         add_width = int(int(img_size)/2)
         x_min = int(coord[0]) - add_width
         x_max = int(coord[0]) + add_width
         y_min = int(coord[1]) - add_width
         y_max = int(coord[1]) + add_width
         
-        full_series_read = db.series_from_here(coord, img_id_read)
-        full_series_look = db.series_from_here(coord, img_id_look)
-
-        point_title_read, point_arr_read = self.prepare_point(coord, read_channel)
+        point_title_read, point_arr_read = self.prepare_point_rgb(coord, read_channel)
         point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
         
-        plt.figure(figsize=(25, 10))	# plotting step by step after figure() works
-        plt.title(czi_name + '\n frame ' + str(timepoint) + ' , ' + str(coord) + ' , ' + point_type , fontsize = 20)
-        plt.axis('off')
+        fig = plt.figure(figsize=(25, 10))    	# plotting step by step after figure() works
+        self.plots = fig
+        self.title_obj = fig.suptitle(czi_name + '\n frame ' + str(self.timepoint) + ' , ' + str(coord) + ' , ' + point_type, fontsize=20)
+        # fig.axis('off')
         
-        plt.subplot(2,2,1)
-        plt.xlim(0, int(img_size))
-        plt.ylim(0, int(img_size))
-        plt.title(point_title_look)
-        plt.xlabel(str(x_min) + ' - ' + str(x_max))
-        plt.ylabel(str(y_min) + ' - ' + str(y_max))
-        plt.imshow(point_arr_look)
         
-        plt.subplot(2,2,2)
-        plt.xlim(0, int(img_size))
-        plt.ylim(0, int(img_size))
-        plt.title(point_title_read)
-        plt.xlabel(str(x_min) + ' - ' + str(x_max))
-        plt.ylabel(str(y_min) + ' - ' + str(y_max))
-        plt.imshow(point_arr_read)
+        self.plot_ol  = fig.add_subplot(2, 2, 1)
+        self.plot_or  = fig.add_subplot(2, 2, 2)
+        self.plot_ul = fig.add_subplot(2, 2, 3)
+        self.plot_ur = fig.add_subplot(2, 2, 4)
+        
+        # 2 buttons, left back, right next
+        self.ax_prev = plt.axes((0.05, 0.5, 0.05, 0.075))
+        self.butt_prev = Button(self.ax_prev, 'Previous')
+        self.butt_prev.on_clicked(lambda event: self.prev_point_image(coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, len_czi, point_type, img_size, x_min, x_max, y_min, y_max, date))
+        
+        self.ax_next = plt.axes((0.9, 0.5, 0.05, 0.075))
+        self.butt_next = Button(self.ax_next, 'Next')
+        self.butt_next.on_clicked(lambda event: self.next_point_image(coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, len_czi, point_type, img_size, x_min, x_max, y_min, y_max, date))
+        
+        self.show_timeseries(coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date)
+        
 
-        plt.subplot(2,2,3)
-        read_areas.plot_series(timepoint, full_series_look, coord, look_channel)
-        
-        plt.subplot(2,2,4)
-        read_areas.plot_series(timepoint, full_series_read, coord, read_channel)
-        
+
+
+
+
 
 
 
@@ -1176,7 +1264,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         look_channel = int(self.curr_look_channel)
         labels = self.class_labels
         czi_name = self.curr_czi
-        date = self.curr_date
+        date = self.display_date.text()
         
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
@@ -1220,7 +1308,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         return
 
     def fulltime_czi_gui(self):
-        czi_name = self.curr_czi_look
+        czi_name = self.curr_czi
 
         series_czi = db.series_from_czi(czi_name)
         self.curr_series = series_czi
