@@ -192,26 +192,33 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         # self.layoutOL.addWidget(self.lines, 11, 1)
         self.layoutOL.addWidget(qwid.QLabel(''), 11, 0)
         
+        self.load_button = qwid.QPushButton('Load Database')
+        self.load_button.setStyleSheet('background-color: #90EE90')
+        self.load_button.clicked.connect(self.load_data)
+        self.layoutOL.addWidget(self.load_button, 12, 1)
+        
+        self.layoutOL.addWidget(qwid.QLabel(''), 13, 0)
+        
         self.reset_button = qwid.QPushButton('Reset Databases (press both)')
         self.reset_button.setStyleSheet('background-color: #FF6666')
         self.reset_button.clicked.connect(self.reset_data)
-        self.layoutOL.addWidget(self.reset_button, 12, 0)
+        self.layoutOL.addWidget(self.reset_button, 14, 0)
         
         self.reset_button2 = qwid.QPushButton('Reset Databases (press both)')
         self.reset_button2.setStyleSheet('background-color: #FF6666')
         self.reset_button2.clicked.connect(self.reset_data2)
-        self.layoutOL.addWidget(self.reset_button2, 12, 1)
+        self.layoutOL.addWidget(self.reset_button2, 14, 1)
 
 
         self.reset_checkbox_1 = qwid.QLineEdit()
         self.reset_checkbox_1.setReadOnly(True)
-        self.layoutOL.addWidget(self.reset_checkbox_1, 13, 0)
+        self.layoutOL.addWidget(self.reset_checkbox_1, 15, 0)
         
         self.reset_checkbox_2 = qwid.QLineEdit()
         self.reset_checkbox_2.setReadOnly(True)
-        self.layoutOL.addWidget(self.reset_checkbox_2, 13, 1)
+        self.layoutOL.addWidget(self.reset_checkbox_2, 15, 1)
         
-        self.layoutOL.addWidget(qwid.QLabel(''), 14, 0)
+        self.layoutOL.addWidget(qwid.QLabel(''), 16, 0)
         
         
         
@@ -334,36 +341,42 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
         # down right
         
+        database_text = qwid.QLabel('Current database : ')
+        self.layoutUR.addWidget(database_text, 0, 0)
+        self.database_display = qwid.QLineEdit()
+        self.database_display.setReadOnly(True)
+        self.layoutUR.addWidget(self.database_display, 0, 1)
+        
         filename_text = qwid.QLabel('Current czi : ')
-        self.layoutUR.addWidget(filename_text, 0, 0)
+        self.layoutUR.addWidget(filename_text, 1, 0)
         self.filename_display = qwid.QLineEdit()
         self.filename_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.filename_display, 0, 1)
+        self.layoutUR.addWidget(self.filename_display, 1, 1)
         
         time_length_text = qwid.QLabel('Length czi : ')
-        self.layoutUR.addWidget(time_length_text, 1, 0)
+        self.layoutUR.addWidget(time_length_text, 2, 0)
         self.time_length_display = qwid.QLineEdit()
         self.time_length_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.time_length_display, 1, 1)
+        self.layoutUR.addWidget(self.time_length_display, 2, 1)
         
 
         img_id_text = qwid.QLabel('Current Image ID : ')
-        self.layoutUR.addWidget(img_id_text, 2, 0)
+        self.layoutUR.addWidget(img_id_text, 3, 0)
         self.img_id_display = qwid.QLineEdit()
         self.img_id_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.img_id_display, 2, 1)
+        self.layoutUR.addWidget(self.img_id_display, 3, 1)
         
         frame_text = qwid.QLabel('Current Frame : ')
-        self.layoutUR.addWidget(frame_text, 3, 0)
+        self.layoutUR.addWidget(frame_text, 4, 0)
         self.frame_display = qwid.QLineEdit()
         self.frame_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.frame_display, 3, 1)
+        self.layoutUR.addWidget(self.frame_display, 4, 1)
         
         time_text = qwid.QLabel('Time in min : ')
-        self.layoutUR.addWidget(time_text, 4, 0)
+        self.layoutUR.addWidget(time_text, 5, 0)
         self.time_display = qwid.QLineEdit()
         self.time_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.time_display, 4, 1)
+        self.layoutUR.addWidget(self.time_display, 5, 1)
         
         # tile_id_text = qwid.QLabel('Current Tile ID : ')
         # self.layoutUR.addWidget(tile_id_text, 4, 0)
@@ -372,17 +385,17 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         # self.layoutUR.addWidget(self.tile_id_display, 4, 1)
         
         modelname_text = qwid.QLabel('Current yolo model : ')
-        self.layoutUR.addWidget(modelname_text, 5, 0)
+        self.layoutUR.addWidget(modelname_text, 6, 0)
         self.modelname_display = qwid.QLineEdit()
         self.modelname_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.modelname_display, 5, 1)
+        self.layoutUR.addWidget(self.modelname_display, 6, 1)
 
         self.start_button = qwid.QPushButton('Start')      # open czi directory
         self.start_button.setFixedHeight(75)
         self.start_button.setFixedWidth(420)
         self.start_button.setStyleSheet('background-color: #90EE90')
         self.start_button.clicked.connect(self.start_chosen)
-        self.layoutUR.addWidget(self.start_button, 6, 1)
+        self.layoutUR.addWidget(self.start_button, 7, 1)
         
         self.layoutbase.addLayout(self.layoutUR, 1, 1)
         
@@ -613,6 +626,13 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             print(row)
 
 
+    def load_data(self):
+        self.sql_path, _ = qwid.QFileDialog.getOpenFileName(self, 'Select database', str(data_path/'databases/'))
+        name_path = Path(self.sql_path)
+        self.curr_sql = str(name_path.name)[:-4]
+        self.database_display.setText(self.curr_sql)
+        db.reload_db(self.curr_sql)
+        
 
     def reset_data(self):
         if self.reset_check_1 == 0:
@@ -622,7 +642,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
         self.reset_checkbox_1.setText(str(self.reset_check_1))
         if self.reset_check_1 == 1 and self.reset_check_2 == 1:
-            db.reset_tables()
+            db.close_db(self.curr_czi)
             self.reset_check_1 = 0
             self.reset_check_2 = 0
             self.reset_checkbox_1.setText(str(self.reset_check_1))
