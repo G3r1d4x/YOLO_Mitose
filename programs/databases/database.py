@@ -4,17 +4,27 @@ from datetime import datetime
 import csv
 import atexit
 import ast
+from pathlib import Path
+import subprocess
+import os
+
+path = Path(__file__).resolve().parent.parent.parent
+data_path = path/'data/'
+
+db_host = 'localhost'
+db_user = 'local_user'
+db_name = 'czi_imgs_tiles'
 
 x = 0
 while True:
     try:
         conn = mysql.connector.connect(
-            host="localhost",
-            user="local_user",
-            password="wordpass",
-            database="czi_imgs_tiles",
+            host = db_host,
+            user = db_user,
+            database = db_name,
+            password = 'wordpass',
             autocommit=False,
-            connection_timeout=10,      # autokills after 10s no progress
+            connection_timeout=10,
             use_pure=True)
         
         break
@@ -28,58 +38,76 @@ while True:
             x += 1
 
         
-    # except mysql.connector.Error as e:
-    #     print(e)
+    except mysql.connector.Error as e:
+        print(e)
     
 cur = conn.cursor(buffered = True)
 atexit.register(lambda: (cur.close(), conn.close()))
 
-# def setup_db(czi_name):
-#     while True:
-#         try:
-#             conn = mysql.connector.connect(
-#                 host = 'localhost',
-#                 user = 'local_user',
-#                 password = 'wordpass',
-#                 autocommit = False,
-#                 connection_timeout = 10,      # autokills after 10s no progress
-#                 use_pure = True)
-                
-#         except Exception:
-#             break
-
-#     cur = conn.cursor(buffered = True)
-
-#     date_time = datetime.today().strftime('%Y%m%d_%H%M%S')    
-#     database_name = czi_name + '_' + str(date_time)
-#     create_prompt = str('CREATE DATABASE IF NOT EXISTS czi_' + date_time)
-#     cur.execute(create_prompt)      # has ProgrammingError: Access denied for user 'local_user'@'%' to database 'czi_20260822_175224'
-#     # further use for privileg on ukj
-#     print('Database', database_name + 'created successfully')
-    
-
 # to save databese
-# mysqldump -u local_user -p wordpass database_name table_name > str(path + database_name + '.sql')
-# needs input wordpass      # in console or doable in gui?
 
-# def save_all
-    # mkdir database_name
-    # mysqldump ... table_name = czis ...
+def dump_db(czi_name):
+    date = datetime.today().strftime('%Y%m%d_%H%M%S')  
+    sql_name = czi_name[:-4] + '_' + date
+    
+    while True:
+        try:
+            os.mkdir(data_path/'databases/')
+            break
+        except FileExistsError:
+            break
+    
+    dump_name = data_path/(f'databases/{sql_name}.sql')
+    
+    query = [
+            'mysqldump',
+            '-h', db_host,
+            '-u', db_user,
+            '--no-tablespaces',
+            db_name,
+            '--result-file', str(dump_name)
+        ]
+    result = subprocess.run(query, 
+                            capture_output=True, 
+                            text=True)
+    
+    return dump_name
+
+# to read sql
+
+def load_db(dump_name):
+    with open(dump_name, 'r') as f:
+        result = subprocess.run(
+            ['mysql', '-h', db_host, '-u', db_user, db_name],
+            stdin=f,
+            capture_output=True,
+            text=True
+            )
 
 
-# or use external program
-# https://www.geeksforgeeks.org/sql/database-backup-from-mysql/
-# mysql workbench
-# file system snapshot
+def connect_db():
+    conn = mysql.connector.connect(
+        	host = db_host,
+        user = db_user,
+        database = db_name,   # <-- this makes it the active database
+        autocommit=False,
+        connection_timeout=10,
+        use_pure=True
+    )
+    cur = conn.cursor(buffered=True)
+    return conn, cur
 
+    
+def reload_db(dump_name):
+    dump_path = data_path/(f'databases/{dump_name}.sql')
+    load_db(dump_path)
+    conn, cur = connect_db()
+    return conn, cur
 
-# https://blogs.oracle.com/mysql/mysql-basics-backup-restore
-# mysql shell
-# simple shell
-# mysqlsh local_user@localhost
-# util.dumpInstance("/path/to/backup-folder")
-# load:
-# util.loadDump("/path/to/backup-folder")
+def close_db(czi_name):
+    dump_db(czi_name)
+    reset_tables()
+    
 
 # add as buttons/search
 # add above input
@@ -87,7 +115,7 @@ atexit.register(lambda: (cur.close(), conn.close()))
 
 
 def drop_table(table_name):
-    cur.execute(f"DROP TABLE IF EXISTS {table_name}")
+    cur.execute(f'DROP TABLE IF EXISTS {table_name}')
     conn.commit()
     return
     
@@ -641,6 +669,21 @@ def new_point(img_id, coords, point_type, czi_name, modelname, confidence):     
         point_id = row[0]
     return(point_id)
 
+def create_table_points():
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS points (
+        point_id INT AUTO_INCREMENT PRIMARY KEY,
+        point_type VARCHAR(255),
+        czi_name VARCHAR(255),
+        xp INT,
+        yp INT,
+        img_id INT,
+        timepoint INT,
+        model VARCHAR(255),
+        confidence FLOAT,
+        CONSTRAINT point_once UNIQUE (img_id, xp, yp),
+        FOREIGN KEY (img_id) REFERENCES images(img_id))""")
+    conn.commit()
 
 def set_x_point(point_id, xp):          # maybe add to create new
     cur.execute("UPDATE points SET xp=%s WHERE point_id=%s", (xp, point_id))
