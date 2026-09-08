@@ -21,7 +21,7 @@ def half_size(image_arr):           # to display faster
     return img_small
 
 def channel_img(czi_name, data_path):
-    czi_path = data_path/str(czi_name)
+    czi_path = data_path/'czi_data'/str(czi_name)
     czi_here = asczi.CziFile(str(czi_path))
     num_channels = czi_here.get_dims_shape()[0]['C'][1]
     czi_part, _ = czi_here.read_image()
@@ -35,14 +35,14 @@ def channel_img(czi_name, data_path):
         img_channel = Image.fromarray(img_small*100) 
         # img_channel.show() # title = (str('channel ' + str(channel_images.index(img)))))
         display_images.append(img_channel)
-    return(display_images)
+    return(display_images, num_channels)
 
 def display_channels(czi_name, data_path):          # path to /czi_data
-    display_images = channel_img(czi_name, data_path)
+    display_images, num_channels = channel_img(czi_name, data_path)
     n = 1
     plt.figure(figsize=(54, 10))
     for img in display_images:
-        plt.subplot(1, 2, n)
+        plt.subplot(1, num_channels, n)
         plt.imshow(img, cmap='gray')
         plt.title(czi_name + ' / channel ' + str(n))
         plt.axis('off')
@@ -76,10 +76,11 @@ def czi_read(czi_name, data_path):
                 except mysql.connector.errors.IntegrityError:
                     print('aready saved ', img_name)
             break
+        break
 
 def czisave_gui(czi_name, data_path):
     while True:        
-        czi_path = data_path/str(czi_name)
+        czi_path = data_path/'czi_data'/str(czi_name)
         save_path = data_path/'small_data/pics_data'/czi_name
         
         while True:
@@ -87,6 +88,7 @@ def czisave_gui(czi_name, data_path):
                 os.mkdir(save_path)
             except FileExistsError:
                 print(str(czi_name) + ' is saved')
+                break
                 
             czi_here = asczi.CziFile(str(czi_path))
             num_channels = czi_here.get_dims_shape()[0]['C'][1]
@@ -119,7 +121,9 @@ def czisave_gui(czi_name, data_path):
                         db.set_img_czi(img_id, czi_id)
                         print('saved ', img_name)
                     break
- 
+                print('saved channel', channel)
+        break
+    return
 
 
 
