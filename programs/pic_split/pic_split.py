@@ -197,29 +197,35 @@ def save_img(img, name, take_path, save_path, img_id, channel):
     
     print('splitting : ', name)
     full_im = create_image(img, img_id, channel)
-    
-    # print(name, ' splitted')
-    
-    try: 
-        os.mkdir((save_path) / str(name))
-        
-    except OSError:
-        print('exists')  
-    
-    for y in range(len(full_im)):       # y-line im gesamt
-        for x in range(len(full_im[y])):        # x-column in y-line
-            im = Image.fromarray(full_im[y][x])
+
+    for y in range(len(full_im[0])):       # y-line im gesamt
+        for x in range(len(full_im[0][y])):        # x-column in y-line
+            im = Image.fromarray(full_im[0][y][x])
             # set_name(tile_id, 'tile_' + str(y) + '_' + str(x))
             
-            im.save((save_path) / (str(name)) / ('tile_' + str(y) + '_' + str(x) + '.png'))
+            im.save(str(save_path) + ('/tile_' + str(y) + '_' + str(x) + '.png'))
             
 
 def split_directory(take_path, save_path, channel, czi_name):
     import programs.databases.database as db # needed in main
     listed_pics = sorted(os.listdir(take_path))
+    
+    while True:
+        try:
+            os.mkdir(save_path)
+        except FileExistsError: 
+            break
+        
     for pic in listed_pics:                       # name pic.png
-        single_pic_name = str(pic)                         #  name - .png
-        img_name = str(take_path) + '/' + single_pic_name # + '.png'
+        single_pic_name = str(pic)
+        img_name = str(take_path) + '/' + single_pic_name
+        dir_name = str(save_path) + '/' + single_pic_name[4:-4]
+        
+        while True:
+            try:
+                os.mkdir(dir_name)
+            except FileExistsError: 
+                break
         
         img = load_img(img_name)
         
@@ -230,25 +236,42 @@ def split_directory(take_path, save_path, channel, czi_name):
         img_id = db.get_img_id(img_here)
         
         # print('image tiles created')
-        save_img(img, single_pic_name, take_path, save_path, img_id, channel)
+        save_img(img, single_pic_name, take_path, dir_name, img_id, channel)
 
         # print('image saved')
 
 def split_directory_by_czi(take_path, save_path, channel, czi_name):
     import programs.databases.database as db
     listed_pics = sorted(db.img_names_by_czi(czi_name))
-    for pic in listed_pics:                       # name pic.png
-        single_pic_name = str(pic[0])                         #  name - .png
-        img_name = str(take_path) + '/' + single_pic_name + '.png'
+    listed_pics = listed_pics[:-2]
+    
+    while True:
+        try:
+            os.mkdir(save_path)
+        except FileExistsError: 
+            break
+        
+    for pic in listed_pics:
+        pic = pic[0]
+        single_pic_name = str(pic)
+        rgb_name = f'rgb_{single_pic_name}.png'
+        img_name = str(take_path) + '/' + rgb_name
+        dir_name = str(save_path) + '/' + rgb_name[4:-4]
+        
+        while True:
+            try:
+                os.mkdir(dir_name)
+            except FileExistsError: 
+                break
         
         img = load_img(img_name)
-        
+                
         print([czi_name, channel, single_pic_name])
         img_here = tuple([czi_name, channel, single_pic_name])
         img_id = db.get_img_id(img_here)
         
         # print('image tiles created')
-        save_img(img, single_pic_name, take_path, save_path, img_id, channel)
+        save_img(img, single_pic_name, take_path, dir_name, img_id, channel)
 
 
 def split_directory_imgs(take_path, save_path, channel, czi_name, img_id):
