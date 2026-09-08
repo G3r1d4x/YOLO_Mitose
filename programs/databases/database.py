@@ -48,6 +48,14 @@ atexit.register(lambda: (cur.close(), conn.close()))
 def dump_db(czi_name):
     date = datetime.today().strftime('%Y%m%d_%H%M%S')  
     sql_name = czi_name[:-4] + '_' + date
+    
+    while True:
+        try:
+            os.mkdir(data_path/'databases/')
+            break
+        except FileExistsError:
+            break
+    
     dump_name = data_path/(f'databases/{sql_name}.sql')
     
     query = [
@@ -660,6 +668,21 @@ def new_point(img_id, coords, point_type, czi_name, modelname, confidence):     
         point_id = row[0]
     return(point_id)
 
+def create_table_points():
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS points (
+        point_id INT AUTO_INCREMENT PRIMARY KEY,
+        point_type VARCHAR(255),
+        czi_name VARCHAR(255),
+        xp INT,
+        yp INT,
+        img_id INT,
+        timepoint INT,
+        model VARCHAR(255),
+        confidence FLOAT,
+        CONSTRAINT point_once UNIQUE (img_id, xp, yp),
+        FOREIGN KEY (img_id) REFERENCES images(img_id))""")
+    conn.commit()
 
 def set_x_point(point_id, xp):          # maybe add to create new
     cur.execute("UPDATE points SET xp=%s WHERE point_id=%s", (xp, point_id))
