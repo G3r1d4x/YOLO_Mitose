@@ -1,0 +1,131 @@
+Anleitung
+
+Hochfahren
+
+user id: user_czi
+password: CZIinUKJ
+
+open Program:
+Terminal (auf Leiste)
+Eingaben:
+cd ~/Schreibtisch/YOLO_Mitosis (wenn nicht bereits in blau stehend)
+docker compose up -d
+docker compose up -d (wenn nicht bei erstem mal alle häkchen gesetzt)
+
+spyder (auf Leiste)
+Fehlermeldung 
+"Sie haben fehlende Abhängigkeiten!
+# Mandatory:
+pylsp_ruff >=2.3.0,<3.0.0 : None (NOK)" wegklicken
+open gui.py (in Ordner /home/czi_ukj/Schreibtisch/YOLO_Mitosis/programs/GUI)
+run
+jetzt in GUI
+
+
+Ordnerstruktur
+Auszulesende czi in YOLO_Mitosis/data/czi_data ablegen
+fertige data (xlsx) werden in YOLO_Mitosis/data ausgegeben, mit Datum in titel
+
+
+
+GUI Aufbau
+o. Links
+Main part = Auswahl der Grundfunktion:
+Full function = gesamter inhalt des Ordners /czi_data wird ausgelesen, gefundene Koordinaten mit kompletten Zeitserien in xlsx gespeichert
+	Benötigt: Daten in Ordner, Values
+
+Single czi = Funktion und czi auswählbar
+czi to timeseries: czi ausgelesen, in xlsx gespeichert
+'czi to coords', 'save_czi', 'read_czi', 'rgb_split', 'pic_split', 'coords': Unterschritte, ignorierbar
+
+Look at images = Zeitserien der vorherigen, bereits gespeicherten Koordinaten. Größe der zu betrachtenden Mengen auswählbar
+area = kurze Zeitspanne, Dauer auswählbar, 
+	single area: öffnet auch Fenster mit gesamter Zeit schritt für schritt
+timeseries = alle frames
+points by type = Zeitspannen bestimmter typen, o. rechts auswählbar
+
+
+Sub-Function = zu main part gehörige Funktionen
+in Full Function:
+Full Function = Full function
+
+in Single czi:
+czi to timeseries = einzelnes czi aus Ordner auswählbar, gesamter Prozess czi zu xlsx nur an diesem
+	direkt ausgewählt
+czi to coords = nur zum speichern der Koordinaten in der Datenbank
+weitere: zum speichern angegebener daten in .png
+read czi = czi in datenbank speichern
+save czi = czi zu einzelnen png und speicher in Ordner 
+rgb split = pngs aus Ordner zur rgb-Überlagerung 
+pic split = png zu 640x640px pngs
+coords = YOLO detektion von 640x640 Tiles
+
+in Look at images:
+Sämtliche Funktionen benötigen vorherige Full function, eine angelegte Datenbank
+single area = weiter auswählen: Load images, Load coordinates, Timespan. Ausgabe Bilder des Punktes in Kanälen, Diagramm Zeitspanne, zu nächsten skipbar. gespeichert in xlsx.
+	direkt ausgewählt
+areas of image = speicher der Zeitspannen aller Koordinaten im Bild, beide channels. endet mit "detected points: "
+areas of czi = areas of image auf alle Bilder eines czi. endet mit "detected points: "
+timeseries x = jeweils selbiges, voreingestellte timespan von Gesamtdauer des czi
+
+# points by type = Ausgabe Koordinaten von Events mit angegebenen labels. Kann noch erweitert werden
+
+Browse czis = Auswahl einzelner Datei aus Ordner /czi_data. sichtbar u.r unter Current czi
+
+Display channels = Bilder zum Vergleich der Channels, zur richtigen Auswahl Reference und Leak channel
+
+Load images = nach Auswahl czi werden zugehörige Bilder geladen. Auswählbar für Funktionen in denen benötigt wird
+
+Display reference frame = Aufnahme aus eingestelltem Referenzkanal ('Reference channel'), Vollbild, wird angezeigt in RGB Format. Mit Koordinatensystem. Zoom mit Strg + Mausrad
+
+Load Coordinates = nch Auswahl Frame werden enthaltene detektierte Koordinaten geladen. Auswählbar für Funktionen in denen benötigt wird
+
+Save Database: Momentane imgs/Coordinates werden als .sql Datei in data/databases gespeichert
+Load Database: Ebenjene .sql Datei mit Daten wird importiert. Koordinaten wieder nutzbar. 
+
+Reset Databases (rot) = zum Entfernen der temporären Datenbank aus dem Zwischenspeicher, benötigt für Auswahl von Bildern und Koordinaten. Nach Pressen eines der beiden Knöpfe wird darunter 1 angezeigt. wenn beide '1' zeigen wird der Speicher gelöscht. Durch erneutes Drücken wird die darunter liegende 1 wieder zu 0.
+
+
+
+o.r. Values
+
+Bereits funktionsfähig durch vorher gesetzte Werte
+
+Date = heutiges Datum zum Speichern in Format YYYYMMDD, für Code notwendig
+	Ändern zum Laden vorheriger soll noch kommen
+
+Reference channel = wird mit YOLO überprüft 
+Leak channel = Koordinaten aus Reference channel betrachtet
+YOLO Model = in Ordner YOLO_Mitosis/data/yolo_models die Dateien .pt zur YOLO Detektion auswählen
+	neue ablegen
+	Momentane Auswahl 'model61.pt'
+Class labels = Eingabe neuer einzelner. Muss exakt richtig geschrieben sein
+Label-fenster: 'all' steht für alle aus dem Modell gelesenen
+[Delete labels] löscht alle eingegebenen, danach neue mit Class labels eintragen
+Confidence in %: Ab welcher Sicherheit der YOLO-Überprüfung ein detektierter Punkt auch in das Verzeichnis/Datenbank/xlsx permanent eingetragen wird
+Radius in px: Bereich um detektierten Punk aus welchem der Grau-Mittelwert gebildet und dann eingetragen wird
+Timespan: Für Eintragen in xlsx und Diagramm sehen in 'Look at images - single area'
+Shown Img Size: Größe der Nahaufnahmen im Fenster von Look at images
+
+
+untere hälfte nur Anzeigen
+
+u.l.
+reguläre Anzeige Terminal
+ablesbar 'finished czi x' u.ä.
+
+u.r. 
+Anzeige momentane Werte
+Current czi = für momentane Funktion ausgewählte czi
+Length czi = Anzahl Aufnahmen in czi
+Current Image Id = Id des Bildes aus Reference channel in der Datenbank
+Current Frame = Position im CZI
+Time in min = Position * Abstand zwischen aufnahmen, In Metadaten gegeben ohne Zeiteinheit also unsicher
+Current yolo model = Current yolo model
+
+
+
+
+
+
+Bei der Meldung 'Antwortet nicht' immer warten. Größere Funktionen brauchen länger.

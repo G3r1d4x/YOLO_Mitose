@@ -1,0 +1,2468 @@
+spyder env: /home/czi_ukj/spyder-env/bin/python
+https://docs.docker.com/engine/install/linux-postinstall/
+
+30.07.
+
+main error in rgb_split
+
+cv2.destroyAllWindows() 
+error: OpenCV(5.0.0) /io/opencv/modules/highgui/src/window.cpp:1210: error: (-2:Unspecified error) The function is not implemented. Rebuild the library with Windows, GTK+ 2.x or Cocoa support. If you are on Ubuntu or Debian, install libgtk2.0-dev and pkg-config, then re-run cmake or configure script in function 'destroyAllWindowsImpl'
+
+and in database
+no conn
+
+works after
+sudo mysql -u root -p
+CREATE USER 'local_user'@'localhost' IDENTIFIED BY 'wordpass';
+GRANT ALL PRIVILEGES ON czi_imgs_tiles.* TO 'local_user'@'localhost';
+FLUSH PRIVILEGES;
+
+
+next error:
+results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels)
+
+model = YOLO(train61)
+model(curr_tile)
+
+RuntimeError: GET was unable to find an engine to execute this computation
+
+works
+coords.img_coords_list
+	in_tile = model(curr_tile, device = 'cpu')
+	
+
+
+03.08.
+
+new db timeseries
+
+common errors require standard types, no arrays
+	all arrays convert to list
+
+area_fulltime_czi(coords_by_img, img_list, radius, img_id_list, czi_name):
+    all_timeseries = []
+    for i in range(len(coords_by_img)):
+        img_id = img_id_list[i]
+        coords = coords_by_img[i]
+        for c in coords:
+            area_in_fulltime = timeseries_of_coord(c, img_list, radius, img_id, czi_name)
+            all_timeseries.append(area_in_fulltime)
+    return(all_timeseries)
+    
+goes db
+new_timeseries(img_id, coords, timeseries, czi_name):
+    xp = coords[0]
+    yp = coords[1]
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS timeseries (
+        series_id INT AUTO_INCREMENT PRIMARY KEY,
+        timeseries JSON,
+        xp INT,
+        yp INT,
+        img_id INT,
+        czi_name VARCHAR(255), 
+        FOREIGN KEY (img_id) REFERENCES images(img_id)
+    )
+    """)
+    conn.commit()                  # UNIQUE (xp, yp, img_id),
+    cur.execute("INSERT INTO points (xp, yp, img_id, timeseries, czi_name) VALUES (%s, %s, %s, %s. %s)", (xp, yp, img_id, timeseries, czi_name))
+    conn.commit()
+    
+gives error
+
+ProgrammingError: Failed processing format-parameters; Python 'int64' cannot be converted to a MySQL type
+
+img_list array([[    0,  1300,  2100, ...,  1300,  1400,  1200],
+        [    0,  1400,  3500, ..., 15900, 10600,  1100],
+        [    0,  1900,  3300, ..., 14000,  6000,  3700],
+        ...,
+        [10100,  7000,  9500, ...,  5200,     0,     0],
+        [ 8300,  8300, 13300, ...,  4400,     0,     0],
+        [11200, 12100,  6300, ...,  3400,     0,     0]], shape=(1558, 2290), dtype=uint16)
+
+
+problem in imgarr_all
+
+coords
+Out[160]: [array([192, 594])]
+c
+Out[161]: [np.int64(192), np.int64(594)]
+
+new_c = []
+    for n in coord:
+        new_c.append(int(n))
+
+next: list
+area_in_fulltime to json?
+json_list = json.dumps(list)
+
+def timeseries_of_coord(coord, img_list, radius, img_id, czi_name):
+    new_c = []
+    for n in coord:
+        new_c.append(int(n))
+    area_in_fulltime = []
+    for t in range(len(img_list)):
+        area_in_time = read_area(new_c, radius, img_list[t])
+        area_to_add = np.mean(area_in_time)
+        area_in_fulltime.append(float(area_to_add))
+    area_in_full_json = json.dumps(area_in_fulltime)
+    db.new_timeseries(img_id, new_c, area_in_full_json, czi_name)
+    return(area_in_fulltime)
+
+works
+
+
+fixed drop_table to not hang
+cur = conn.cursor(buffered = True)
+atexit.register(lambda: (cur.close(), conn.close()))
+
+
+04.08.
+
+gui input methods QSpinBox for int
+i.e. self.curr_radius = qwid.QSpinBox()
+
+works:
+self.curr_radius = qwid.QSpinBox()
+self.curr_radius.setValue(3)
+radius = self.curr_radius.value()
+
+sometimes needed sometimes not
+
+
+06.08.
+
+docker compose
+mysql needs
+    ports: 
+      - "3307:3306" #  lists with -
+correct?
+need it to get/load torch
+
+for coords.img_coords_list()
+cpu to old?
+model.to('cpu')
+in_tile = model(curr_tile, device='cpu')
+works
+
+
+
+
+need print in read_areas in gui
+in regular read_areas.timespan_ -funcs
+
+in timespan_area
+print('area ', coordis, ' : ', area_in_time)
+
+
+
+
+
+single_area
+
+IndexError: list index out of range
+
+
+
+
+
+
+
+
+
+in load_images
+ProgrammingError: 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '%s' at line 2
+pic_0032
+pic_0032
+pic_0032
+pic_0050
+pic_0050
+pic_0050
+
+    def load_imgs(self):
+        self.img_name_list = []
+        img_list = db.img_names_by_czi(self.curr_czi)
+        for row in img_list:
+            self.img_name_list.append(row[0])
+        self.func_img_list.clear()
+        self.func_tile_list.clear()
+        self.func_point_list.clear()
+        self.func_img_list.addItems(self.img_name_list)
+        self.func_img_list.activated.connect(self.load_curr_img)
+        
+    def load_curr_img(self):    
+        self.curr_img = self.func_img_list.currentText()
+        print(self.curr_img)
+        
+triggrs multiple
+
+
+
+
+
+timespan_image
+for coordis in coords_by_img:
+        for c in coordis:
+        works
+
+works if given right c, id
+
+
+coords_from_image(51)
+Out[214]: 
+[(226, 474),
+
+
+need
+for img_id in img_id_list:
+
+for img_id in img_id_list:
+    print(img_id)
+    print(db.coords_from_image(img_id-69))
+
+somehow want the id of first
+made by img_id_list of list_imgs in main
+
+needs a img_id - len()
+
+times_area = timespan_image(coords_by_img[timi], img_list, radius, img_id - len(coords_by_img), timespan, labels)
+works
+
+
+timespan_area
+for t in range(img_id-timediff, img_id+timediff+1)
+	area_in_t = read_area(coordis, radius, img_list[t])
+
+t can be too high if img_id = max
+
+
+alles funktioniert, muss nur richtig genutzt sein
+
+las problem: writes in /gui
+has to in path
+
+
+07.08.
+
+choose timespan in gui
+
+series_from_here(coord, img_id)
+timeseries_of_coord(coord, img_list, radius, img_id, czi_name)
+
+    def fulltime_area_gui(self):
+        coord = self.curr_point
+        img_id = self.curr_img_id
+        
+        series_point = db.series_from_here(coord, img_id)
+        self.curr_series = series_point
+        return
+
+    def fulltime_img_gui(self):
+        img_id = self.curr_img_id
+
+        series_img = db.series_from_img(img_id)
+        self.curr_series = series_img
+        return
+
+    def fulltime_czi_gui(self):
+        czi_name = self.curr_czi
+
+        series_czi = db.series_from_czi(czi_name)
+        self.curr_series = series_czi
+        return
+
+
+give plot
+like display_channels
+
+for img in display_images:
+        plt.figure(n)
+        plt.imshow(img, cmap='gray')
+        plt.title(czi_name + ' / channel ' + str(n+1))
+        plt.axis('off')
+        plt.show(block=False)
+        n+=1
+
+need coords as name
+same index?
+
+
+plt.figure()
+coordis = db.coords_from_image(img_id)
+series = series_from_img(img_id)
+times = np.arange(1, len(coordis))
+for i in range(len(coordis)):
+	plt.plot(series[i], label = coordis[i])
+	plt.
+plt.legend()
+plt.show()
+
+problem img_id need diff channels
+coordis: channel 2
+series: channel 1
+
+would need an img_here
+czi_name, channel, img_name
+
+self.get_img_id
+
+
+
+
+
+
+
+in main
+
+coords_by_img = []
+    
+for img in range(len(results_imgs)):
+full_img_coords = []
+for tile in range(len(results_imgs[img])):
+    tile_coords = results_imgs[img][tile][1]
+    full_img_coords = full_img_coords + list(tile_coords)
+img_coords_sorted = sorted(full_img_coords, key=lambda full_img_coords : full_img_coords[1])
+coords_by_img.append(img_coords_sorted)
+
+# cut doubles
+for img in coords_by_img:       # ==in range 67
+for c in range(len(img) - 1, 0, -1):       # c = any coord_pair
+    if img[c][0] in range(img[c-1][0]-50,img[c-1][0]+50) and img[c][1] in range(img[c-1][1]-50,img[c-1][1]+50):
+        del(img[c])
+
+imgarr_look = list(czi_part[0, 0, :, (int(read_channel)-1), 0, :, ])
+img_list_look, img_id_list = list_imgs(tiem, imgarr_look, czi_name, czi_id, look_channel)
+
+radius = int(radius)
+timeseries = read_areas.area_fulltime_czi(coords_by_img, img_list_look, radius, img_id_list, czi_name)
+
+
+
+
+def timespan_area(coordis, img_list, radius, img_id, timespan):       # fo specific occurence
+    area_in_time = []
+    timediff = int(timespan/2)
+    # time_here = 0
+    # while True:
+    for t in range(img_id-timediff, img_id+timediff+1):         # +1 to get 2 over t, python is weird
+        try:
+            area_in_t = read_area(coordis, radius, img_list[t])
+            area_in_time.append(float(np.mean(list(area_in_t))))
+        except IndexError:
+            break
+    print('area in ', coordis, ' : ' , area_in_time)            
+    return(area_in_time)
+
+cant work with img_id
+
+
+
+
+
+
+changes:
+
+new_img now takes time as position in czi
+
+try timeseries gui
+def fulltime_area_gui(self):
+coord = self.curr_point
+img_id = self.curr_img_id
+
+series_point = db.series_from_here(coord, img_id)
+self.curr_series = series_point
+return
+
+img_id read/look parallel as global self.values
+def timespan_area_gui(self):
+        self.get_img_id_read()
+        img_id_read = self.curr_img_id_read()
+        self.get_img_id_look()
+        img_id_look = self.curr_img_id_look()
+        radius = self.curr_radius.value()
+        time = db.get_img_time(img_id_read)
+        timespan = self.curr_timespan.value()
+        channel = self.curr_look_channel
+        coords = self.curr_point
+
+        czi_here = asczi.CziFile(str(self.czi_path))
+        czi_part, _ = czi_here.read_image()
+        imgarr_all = czi_part[0, 0, :, channel, 0, :, ]
+        
+        img_list = []
+        
+        for img in imgarr_all:
+            img_list.append(img)
+        
+        coords_area = read_areas.timespan_area(coords, img_list, radius, time, timespan)
+        self.detected_coords = coords_area
+        return
+
+
+
+
+
+img_id_list = None
+
+
+
+
+
+
+
+
+
+
+
+clean_rows = []
+    for l in rows:
+        int_row = ast.literal_eval(l[0])
+        clean_rows.append(int_row)     
+    conn.commit()
+    return clean_rows
+
+
+
+    def get_img_id_read(self):
+        curr_czi = self.curr_czi
+        channel = self.choose_read_channel.text()
+        curr_img = self.curr_img
+        img_tuple = tuple([curr_czi, channel, curr_img])
+        print(img_tuple)
+        curr_img_id = db.get_img_id(img_tuple)
+        self.curr_img_id_read = curr_img_id
+
+    def get_img_id_look(self):
+        curr_czi = self.curr_czi
+        channel = self.choose_look_channel.text()
+        curr_img = self.curr_img
+        img_tuple = tuple([curr_czi, channel, curr_img])
+        print(img_tuple)
+        curr_img_id = db.get_img_id(img_tuple)
+        self.curr_img_id_look = curr_img_id  
+works
+
+
+
+
+timeseries works, timespan doesnt
+
+def timeseries_of_coord(coord, img_list, radius, img_id, czi_name):
+    new_c = []
+    for n in coord:
+        new_c.append(int(n))
+    area_in_fulltime = []
+    for t in range(len(img_list)):
+        area_in_time = read_area(new_c, radius, img_list[t])
+        area_to_add = np.mean(area_in_time)
+        area_in_fulltime.append(float(area_to_add))
+    area_in_full_json = json.dumps(area_in_fulltime)
+    db.new_timeseries(img_id, new_c, area_in_full_json, czi_name)
+    return(area_in_fulltime)
+    
+    
+def timespan_area(coordis, img_list, radius, timepoint, timespan):       # fo specific occurence
+    area_in_time = []
+    timediff = int(timespan/2)
+    # time_here = 0
+    # while True:
+    for t in range(timepoint-timediff, timepoint+timediff+1):         # +1 to get 2 over t, python is weird
+        try:
+            area_in_t = read_area(coordis, radius, img_list[t])
+            area_in_time.append(float(np.mean(list(area_in_t))))
+        except IndexError:
+            break
+    print('area in ', coordis, ' : ' , area_in_time)            
+    return(area_in_time)
+    
+
+for t in range(timepoint-timediff, timepoint+timediff+1):
+is wrong
+
+timepoint has to be in len(czi)
+
+area works
+
+problem in timespan img
+problem could be: picked random nums
+
+
+10.08.
+
+docker works home, not here
+problem requirements
+	pathlib 2.3.0 Requires-Python >=3.11
+
+new docker compose build crashes
+
+
+
+get metadata, store in db.czis
+time between slides
+pixelsize
+resolution
+
+
+czi = asczi.CziFile(czi_path)
+czi_meta = czi.meta
+
+for elem in czi_meta.iter():
+    if elem.text and elem.text.strip():
+        print(elem.tag, ":", elem.text)
+        
+type(czi_meta)
+Out[21]: xml.etree.ElementTree.Element
+
+for x in czi_meta:
+    print(x)    
+<Element 'Metadata' at 0x7f0c3a74a610>
+
+
+pixel_type = czi_meta.find(".//PixelType")
+pixel_type.text
+
+needed parameters:
+
+AcquisitionDateAndTime : 2024-10-09T13:09:24.4122056Z
+
+SizeX : 2290
+SizeY : 1558
+SizeZ : 1
+SizeH : 1
+SizeM : 1
+SizeC : 2	# channels
+SizeT : 69
+
+Wavelength : 488 
+FrameTime : 8.0855039999999985
+PixelTime : 6.3767514270887381E-07
+ScanSpeed : 7
+CameraPixelDistance : 3.96787467851298,3.96787467851298
+DefaultUnitFormat : µm
+
+
+
+reso for channels
+
+
+maybe
+
+System : LSM 800
+Objective : Objective.420340-9901-000
+ScanAreaMode : Frame
+FrameSize : 1645,1645
+PixelType
+
+
+
+
+czi_here = asczi.CziFile(czi_path)
+czi_meta = czi_here.meta
+
+date_time = czi_meta.find('.//AcquisitionDateAndTime').text
+day_time = date_time.split('T')
+day = date_time[0]
+h_min_s = date_time[1]
+
+frame_time = czi_meta.find('.//FrameTime').text
+frametime = float(frame_time)
+
+px_time = czi_meta.find('.//PixelTime').text
+pxtime = float(px_time)
+
+px_dist = czi_meta.find('.//CameraPixelDistance').text
+px_dist = px_dist.split(',')
+px_dist_x = float(px_dist[0])
+px_dist_y = float(px_dist[1])
+
+size_x = int(czi_meta.find('.//SizeX').text)
+size_y = int(czi_meta.find('.//SizeY').text)
+num_channels = int(czi_meta.find('.//SizeC').text)
+num_slides = int(czi_meta.find('.//SizeT').text)
+
+
+find unit problem: many entries with name DefaultUnitFormat
+
+
+get_metadata(czi_here):
+czi_meta = czi_here.meta
+
+date_time = czi_meta.find('.//AcquisitionDateAndTime').text
+day_time = date_time.split('T')
+day = date_time[0]
+h_min_s = date_time[1]
+
+frame_time = czi_meta.find('.//FrameTime').text
+frametime = float(frame_time)
+
+px_time = czi_meta.find('.//PixelTime').text
+pxtime = float(px_time)
+
+px_dist = czi_meta.find('.//CameraPixelDistance').text
+px_dist = px_dist.split(',')
+px_dist_x = float(px_dist[0])
+px_dist_y = float(px_dist[1])
+
+size_x = int(czi_meta.find('.//SizeX').text)
+size_y = int(czi_meta.find('.//SizeY').text)
+num_channels = int(czi_meta.find('.//SizeC').text)
+num_slides = int(czi_meta.find('.//SizeT').text)
+
+return(num_channels, num_slides, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s)
+
+
+in czi database
+
+old:
+def new_czi(czi_name):     
+    cur.execute('''
+    CREATE TABLE IF NOT EXISTS czis (
+    	czi_id INT AUTO_INCREMENT PRIMARY KEY,
+    	czi_name VARCHAR(255) UNIQUE
+    )
+    ''')
+    conn.commit()
+    cur.execute("SELECT czi_id FROM czis WHERE czi_name=%s", (czi_name,))
+    row = cur.fetchone()
+    if row is None:
+        cur.execute("INSERT INTO czis (czi_name) VALUES (%s)", (czi_name,))
+        conn.commit()
+        czi_id = cur.lastrowid
+    else:
+        czi_id = row[0]
+    return(czi_id)
+
+new:
+
+new_czi(czi_name):     
+    num_channels, num_slides, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s = get_metadata(czi_here)
+    cur.execute('''
+    CREATE TABLE IF NOT EXISTS czis (
+    	czi_id INT AUTO_INCREMENT PRIMARY KEY,
+    	czi_name VARCHAR(255) UNIQUE,
+    	num_channels INT,
+    	num_slides INT,
+    	size_x INT,
+    	size_y INT,
+    	px_dist_x FLOAT,
+    	px_dist_y FLOAT,
+    	frametime FLOAT,
+    	pxtime FLOAT,
+    	day VARCHAR(255),
+    	h_min_s VARCHAR(255)
+    )
+    ''')
+    conn.commit()
+    cur.execute("SELECT czi_id FROM czis WHERE czi_name=%s", (czi_name,))
+    row = cur.fetchone()
+    if row is None:
+        cur.execute("INSERT INTO czis (czi_name,num_channels, num_slides, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", (czi_name, num_channels, num_slides, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s))
+ 
+
+11.08.
+
+mark event in csv
+only as xsl
+
+write parallel slide with index
+
+csv_point_name = csv_name + '_events'
+with open(path/csv_point_name, 'w', newline = '', encoding = 'utf-8-sig') as w:
+        writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
+        for coord, row in zip(coords_of_all, timeseries):
+            time_event = time_of_event(coord, czi_name)
+            writer.writerow([point_coord , time_event , img_id_of_event(point_coord, czi_name)])
+
+
+
+len timeseries?
+
+need img_id of coord
+img_id_of_event(coord, czi_name)
+
+    csv_point_name = 'timeseries_' + czi_name + '_events.csv'
+    with open(path/csv_point_name, 'w', newline = '', encoding = 'utf-8-sig') as w:
+            writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
+            writer.writerow(['point id', 'coordinates', 'time', 'type'])
+            for coord in coords_of_all:
+                img_id_of_point = db.img_id_of_event(coord, czi_name)
+                point_id = db.get_point_id(coord, img_id_of_point)
+                point_coord = " ".join(str(int(c)) for c in coord)
+                time_event = db.time_of_event(coord, czi_name)
+                type_here = db.type_of_point(coord, img_id_of_point)
+                writer.writerow([point_id, point_coord , time_event , type_here])
+
+problem if happens twice: time wrong
+go -> img_id -> time
+get_img_time(img_id)
+
+
+problem in db.img_id_of_event(coord, czi_name) / time_of_event
+
+
+img_id_of_point = db.img_id_of_event(coord, czi_name)
+need 'if exists ignore/skip'
+
+img_id_by_channel_time(czi_name, look_channel, timepoint)
+timepoint = loop+1
+
+
+
+cur.execute("SELECT point_id, timepoint, point_type FROM points")
+ids = cur.fetchall()
+cur.execute("SELECT xp, yp FROM points")
+coords = cur.fetchall()
+
+all_points = []
+for i in range(len(coords)):
+    full_point = ids[i] + coords[i]
+    all_points.append(list(full_point))
+
+
+    csv_point_name = 'timeseries_' + czi_name + '_events.csv'
+    with open(path/csv_point_name, 'w', newline = '', encoding = 'utf-8-sig') as w:
+        writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
+        writer.writerow(['point id', 'time', 'type', 'coordinates'])
+        point_list = db.points_for_list()
+        for point in point_list:
+            writer.writerow(point)
+
+def points_for_list():
+    cur.execute("SELECT point_id, timepoint, point_type FROM points")
+    ids = cur.fetchall()
+    cur.execute("SELECT xp, yp FROM points")
+    coords = cur.fetchall()
+    clean_coords = []
+    for coord in coords:
+        point_coord = " ".join(str(int(c)) for c in coord)
+        clean_coords.append(point_coord)
+    
+    all_points = []
+    for i in range(len(ids)):
+        full_point = list(ids[i]) + [clean_coords[i]]
+        all_points.append(list(full_point))
+    return(all_points)
+
+
+
+
+
+
+
+model thingies 
+
+modelname = 'model61.pt'
+train_name = 'yolo_models/' + modelname
+train_path = data_path/train_name
+model = YOLO(train_path)
+
+model.to('cpu')
+in_tile = model(curr_tile, device = 'cpu')
+
+for r in in_tile:
+    boxes = r.boxes
+    for box in boxes:
+        conf = math.ceil((box.conf[0] * 100)) / 100
+        cls = int(box.cls[0])  
+        label = class_labels[cls]
+        
+13.08.
+
+choosing ful function shows channels
+
+def plot_timespan(timepoint, times, area_in_time, coord, channel_name):
+    plt.figure()
+    plt.title('point ' + str(coord) + ' around time ' + str(timepoint) + ', channel ' + str(channel_name))
+    plt.xlabel('time')
+    plt.ylabel('grey values')
+    plt.plot(times, area_in_time, label = str(coord))
+    plt.vlines(timepoint, ymin = min(area_in_time), ymax = max(area_in_time), colors = 'r', linestyle = '--', linewidth = 1)
+    plt.grid(linewidth = 0.3)
+
+def timespan_area(coord, img_list, radius, timepoint, timespan, channel_name):       # fo specific occurence
+    area_in_time = []
+    timediff = int(timespan/2)
+    times = []
+    for t in range(timepoint-timediff, timepoint+timediff+1):         # +1 to get 2 over t, python is weird
+        times.append(t)
+        try:
+            area_in_t = read_area(coord, radius, img_list[t])
+            area_in_time.append(float(np.mean(list(area_in_t))))
+        except IndexError:
+            break
+    print('area in ', coord, ', channel ' , channel_name, ' : ' , area_in_time)  
+    
+    plot_timespan(timepoint, times, area_in_time, coord, channel_name)
+          
+    return(area_in_time)
+
+def timespan_area_both(coord, img_list_read, img_list_look, read_channel, look_channel, radius, timepoint, timespan):
+    img_list_list = [img_list_read, img_list_look]
+    channel_list = [read_channel, look_channel]
+    for i in range(len(img_list_list)):
+        img_list = img_list_list[i]
+        channel_name = channel_list[i]
+        timespan_area(coord, img_list, radius, timepoint, timespan, channel_name)
+        
+
+
+img_id_read = db.img_id_read_channel(czi_name, read_channel, timepoint)
+img_id_look = db.img_id_look_channel(czi_name, look_channel, timepoint)
+
+
+db.series doesnt exist
+
+area_fulltime_czi needs read_channel for coords
+does it read look_channel?
+reads img_list, gets img_list_look
+works
+
+
+def plot_series(coord, img_id, czi_name, channel_here):
+    plt.figure()
+    plt.title('point ' + str(coord) + ' channel ' + str(channel_name))
+    plt.xlabel('time')
+    plt.ylabel('grey values')
+    
+    series = db.series_from_here(coord, img_id)
+    point = db.get_img_time(img_id)
+    
+    plt.plot(series, label = str(coord))
+    plt.vlines(point, ymin = min(series), ymax = max(series), colors = 'r', linestyle = ':', linewidth = 1)
+    
+
+def plot_series(coord, img_id, czi_name, channel_here):
+    plt.figure()
+    plt.title('point ' + str(coord) + ' channel ' + str(channel_name))
+    plt.xlabel('time')
+    plt.ylabel('grey values')
+    plt.plot(times, area_in_time, label = str(coord))
+    plt.vlines(timepoint, ymin = min(area_in_time), ymax = max(area_in_time), colors = 'r', linestyle = '--', linewidth = 1)
+    plt.grid(linewidth = 0.3)
+
+
+def series_area():
+    area_in_time = []
+    for t in range(len(series)):
+        try:
+            area_in_t = read_area(coord, radius, img_list[t])
+            area_in_time.append(float(np.mean(list(area_in_t))))
+        except IndexError:
+            break
+    print('area in ', coord, ', channel ' , channel_name, ' : ' , area_in_time)  
+    
+    plot_series(coord, img_id, czi_name, channel_here)
+          
+    return(area_in_time)
+
+
+def series_both(coord, img_list_read, img_list_look, read_channel, look_channel, radius):
+    img_list_list = [img_list_read, img_list_look]
+    channel_list = [read_channel, look_channel]
+    for i in range(len(img_list_list)):
+        img_list = img_list_list[i]
+        channel_name = channel_list[i]
+        series_area(coord, img_list, radius, channel_name)
+
+
+for t in range(len(img_list)):
+    
+
+db.timeseries.series
+
+db.series_from_here(coord, img_id)
+Out[86]: []
+
+works
+but still problems with wrong id
+
+
+14.08.
+
+len(timeseries)
+858
+len(coords_of_all)
+858
+
+error without overreading. wrote in old, not created new
+
+
+
+option reset button
+
+2nd reset
+each set a value 1
+if both == 1
+reset_tables
+set both back 0
+
+
+model used as data
+need as string
+
+set it .text()
+modelname = self.modelname_display.text()
+
+img_lists, all variables from read_area in gui
+
+
+db.points gets used model as values
+
+
+zoomed in
+czi_part of timepoint
+
+timepoint
+imgarr_all_read = czi_part[0, 0, :, read_channel, 0, :, :]
+imgarr_all_look = czi_part[0, 0, :, look_channel, 0, :, :]
+
+img_time = img_arr_all[timepoint]
+
+
+show_point(self, imgarr_all, timepoint, coord, img_size, channel):
+        full_slide = imgarr_all[timepoint-1]
+        add_width = int(int(img_size)/2)
+        x_min = int(coord[0]) - add_width
+        x_max = int(coord[0]) + add_width
+        y_min = int(coord[1]) - add_width
+        y_max = int(coord[1]) + add_width
+        point_arr = full_slide[x_min:x_max, y_min:y_max]
+        
+        plt.figure()
+        plt.title('channel ' + str(channel) + ' , ' + str(coord))
+        plt.imshow(point_arr)
+        
+works
+
+needs to work in gui
+
+imgarr_all
+timepoint
+coord
+img_size
+channel
+
+problem in imgarr_all
+
+only not shown in gui
+
+weird y dims
+channel 1 -0.4 - 0.5
+channel 2 0-1
+
+plt.xlim(0, int(img_size))
+plt.ylim(0, int(img_size))
+works
+
+
+17.08.
+
+model.names
+
+self.class_labels = []
+
+for i in range(len(model.names)):
+    class_labels.append(model.names[i])
+
+
+    def load_labels(self):
+        self.class_labels = []
+        modelname = self.modelname_display.text()
+        train_name = 'yolo_models/' + modelname
+        train_path = data_path/train_name
+        model = YOLO(train_path)
+        for i in range(len(model.names)):
+            self.class_labels.append(model.names[i])
+            self.display_labels.addItem(model.names[i])
+
+    def browse_models(self):
+        self.model_path, _ = qwid.QFileDialog.getOpenFileName(self, 'Select czi', str(data_path/'yolo_models/'))
+        if self.model_path:
+            self.full_path = Path(self.model_path)
+            self.modelname = str(self.full_path.name)          # gives 'name.czi'
+            self.modelname_display.setText(self.modelname)        # displays on right side
+            self.load_labels()
+
+works
+right order?
+
+
+
+show_point
+need imgarr_all
+need to read it first
+
+use first steps of full process
+slide to arr
+index = [x-1, y-1]
+
+czi_path = data_path/'czi_data'/str(czi_name)
+    czi_here = asczi.CziFile(str(czi_path))
+    
+    tiem = czi_here.get_dims_shape()[0]['T'][1]
+    czi_part, _ = czi_here.read_image()
+    imgarr_all = czi_part[0, 0, :, (read_channel-1), 0, :, ]  # correct (69, 1557, 2290)
+
+czi_part[0, 0, time-1 , (read_channel-1), 0, :, ]
+
+
+to self.
+
+self.czi_path, _ = qwid.QFileDialog.getOpenFileName(self, 'Select czi', str(data_path/'czi_data/'))
+
+czi_here = asczi.CziFile(str(self.czi_path))
+czi_part, _ = czi_here.read_image()
+imgarr_here = czi_part[0, 0, (timepoint-1) , (read_channel-1), 0, :, ]
+
+
+if self.czi_path:   
+self.full_path = Path(self.czi_path)
+self.curr_czi = str(self.full_path.name)
+
+before
+def show_point(self, imgarr_all, timepoint, coord, img_size, channel):
+        full_slide = imgarr_all[timepoint-1]
+        add_width = int(int(img_size)/2)
+        x_min = int(coord[0]) - add_width
+        x_max = int(coord[0]) + add_width
+        y_min = int(coord[1]) - add_width
+        y_max = int(coord[1]) + add_width
+        point_arr = full_slide[x_min:x_max, y_min:y_max]
+        
+        plt.figure()
+        plt.xlim(0, int(img_size))
+        plt.ylim(0, int(img_size))
+        plt.title('channel ' + str(channel) + ' , ' + str(coord))
+        plt.xlabel(str(x_min) + ' - ' + str(x_max))
+        plt.ylabel(str(y_min) + ' - ' + str(y_max))
+        plt.imshow(point_arr)
+        
+        return(point_arr)
+
+now
+show_point(self, timepoint, coord, img_size, channel):
+        czi_here = asczi.CziFile(str(self.czi_path))
+        czi_part, _ = czi_here.read_image()
+        imgarr_here = czi_part[0, 0, (timepoint-1) , (channel-1), 0, :, ]
+        add_width = int(int(img_size)/2)
+        x_min = int(coord[0]) - add_width
+        x_max = int(coord[0]) + add_width
+        y_min = int(coord[1]) - add_width
+        y_max = int(coord[1]) + add_width
+        point_arr = imgarr_here[y_min:y_max , x_min:x_max]
+        
+        plt.figure()
+        plt.xlim(0, int(img_size))
+        plt.ylim(0, int(img_size))
+        plt.title('channel ' + str(channel) + ' , ' + str(coord))
+        plt.xlabel(str(x_min) + ' - ' + str(x_max))
+        plt.ylabel(str(y_min) + ' - ' + str(y_max))
+        plt.imshow(point_arr)
+
+maybe y,x transposed, but img is img
+
+
+
+
+show coords with (type) in list
+
+load_coords(self):
+        self.get_img_id_read()
+        img_id = self.curr_img_id_read
+        coord_list = db.coords_from_image(img_id)
+        self.img_id_display.setText(str(self.curr_img_id_read))
+        self.func_point_list.clear()
+        for c in coord_list:
+            self.func_point_list.addItem(str(c), userData = c)
+        self.func_point_list.activated.connect(self.load_curr_coords)
+
+    def load_curr_coords(self):    
+        self.curr_point = self.func_point_list.currentData()
+        print(self.curr_point)
+
+db.type_of_point(coord, img_id)
+
+show in image plot
+
+point_type = db.type_of_point(coord, img_id)
+problem: only read_channels img_ids
+always img_id_read
+works
+
+
+multiple lines in window
+where from?
+
+after command, loads whole system anew?
+needs a .clear ? 
+
+depends on times clicked 'Load '
+
+try:
+    self.func_img_list.activated.disconnect(self.load_curr_img)
+except TypeError:
+    pass 
+
+disconnect alr loaded
+reconnect == reset
+
+
+confidence:
+
+in_tile = model(curr_tile, device = 'cpu')
+for r in in_tile:
+boxes = r.boxes
+for box in boxes:
+conf = math.ceil((box.conf[0] * 100)) / 100
+
+new_point
+add conf
+
+only gives 1 (1 >= need_conf. que?
+check for real confidence
+
+is ok, earlier give smaller values
+
+box.conf :  tensor(0.4182)
+conf :  0.42
+
+db had confidence INT
+now FLOAT
+works
+
+
+18.08.
+
+confi in csv
+
+try model 39 vs 61
+
+problem: detected mitosis, doesnt show in 'choose coords'
+saved as apoptosis
+
+cls = int(box.cls[0])  
+label = class_labels[cls]    
+
+0: 640x640 1 mitosis, 3 apoptosiss, 75.8ms
+Speed: 1.5ms preprocess, 75.8ms inference, 0.6ms postprocess per image at shape (1, 3, 640, 640)
+['mitosis', 'apoptosis']
+mitosis
+['mitosis', 'apoptosis']
+apoptosis
+['mitosis', 'apoptosis']
+apoptosis
+['mitosis', 'apoptosis']
+apoptosis
+img 27 tile 3 2
+
+filtered because of confi
+
+
+confi pro label einstellbar
+
+label = class_labels[cls]
+if label =
+       	    if conf >= need_conf:
+
+
+19.08.
+
+detects apoptosis, saves as mitosis
+test it in coords
+
+when clicking images
+Load Images
+choosing one
+then show it
+
+
+load_imgs(self):
+        self.img_name_list = []
+        img_list = db.img_names_by_czi(self.curr_czi)
+        for row in img_list:
+            self.img_name_list.append(row[0])
+        self.func_img_list.clear()
+        self.func_tile_list.clear()
+        self.func_point_list.clear()
+        self.func_img_list.addItems(self.img_name_list)
+        try:
+            self.func_img_list.activated.disconnect(self.load_curr_img)
+        except TypeError:
+            pass
+        self.func_img_list.activated.connect(self.load_curr_img)
+        
+load_curr_img(self):    
+        self.curr_img = self.func_img_list.currentText()
+        curr_czi = self.curr_czi
+        channel = self.choose_read_channel.text()
+        curr_img = self.curr_img
+        img_tuple = tuple([curr_czi, channel, curr_img])
+        self.curr_img_id_read = db.get_img_id(img_tuple)
+        id_in_czi = float(db.get_img_time(self.curr_img_id_read))
+        frame_time = float(db.czi_frametime(self.curr_czi))
+        self.curr_time = float(id_in_czi * frame_time)
+        self.img_id_display.setText(str(self.curr_img_id_read))
+        self.time_display.setText(str(self.curr_time))
+        print(self.curr_img)
+        print('time of tile : ', self.curr_time)
+
+display_channels(czi_name, data_path):          # path to /czi_data
+    display_images = channel_img(czi_name, data_path)
+    n = 0
+    for img in display_images:
+        plt.figure(n)
+        plt.imshow(img, cmap='gray')
+        plt.title(czi_name + ' / channel ' + str(n+1))
+        plt.axis('off')
+        plt.show(block=False)
+        n+=1
+czi_path = data_path/str(czi_name)
+    czi_here = asczi.CziFile(str(czi_path))
+    num_channels = czi_here.get_dims_shape()[0]['C'][1]
+    czi_part, _ = czi_here.read_image()
+    channel_images = []
+    for c in range(num_channels):
+        channel_imgarr = czi_part[0, 0, 0, c, 0, :, ]    # dims = HSTCZYX
+        channel_images.append(channel_imgarr)
+    display_images = []
+    for img in channel_images:
+        img_small = half_size(img)
+        img_channel = Image.fromarray(img_small*100) 
+        # img_channel.show() # title = (str('channel ' + str(channel_images.index(img)))))
+        display_images.append(img_channel)
+    return(display_images)
+
+can be end of load_curr_img
+
+show_img(self)
+
+usable values:
+self.curr_img
+curr_czi
+channel
+img_tuple = tuple([curr_czi, channel, curr_img])
+self.curr_img_id_read = db.get_img_id(img_tuple)
+
+need:
+timepoint = db.get_img_time(self.curr_img_id_read)
+czi_here = asczi.CziFile(str(self.czi_path))
+czi_part, _ = czi_here.read_image()
+imgarr_here = czi_part[0, 0, (timepoint-1) , (channel-1), 0, :, ]
+
+plt.figure()
+plt.title('channel ' + str(channel) + ' , ' + curr_img)
+
+imgarr_here is ok
+has too high values
+
+vmin, vmax = np.percentile(imgarr_here, [5, 95])    # no outliers
+works
+
+doesnt have difference in ref/look when new writing in between
+now does
+
+    def compare_channels(self):
+        czi_read.display_channels(self.curr_czi, (data_path/'czi_data/'))        
+        
+    def set_channels(self):
+        self.curr_read_channel = None
+        self.curr_look_channel = None
+        self.curr_read_channel = self.choose_read_channel.text()
+        self.curr_look_channel = self.choose_look_channel.text()
+        
+    def channel_choice(self):
+        self.compare_channels()
+        self.set_channels()
+
+
+20.08.
+
+rgb_split
+# cv2.destroyAllWindows()
+error: OpenCV(5.0.0) /io/opencv/modules/highgui/src/window.cpp:1210: error: (-2:Unspecified error) The function is not implemented. Rebuild the library with Windows, GTK+ 2.x or Cocoa support. If you are on Ubuntu or Debian, install libgtk2.0-dev and pkg-config, then re-run cmake or configure script in function 'destroyAllWindowsImpl'
+
+works without using destroy
+
+
+reset reset by clicking again
+
+if 0
+elif == 1
+
+
+flow of .exe :
+cd ~/Schreibtisch/YOLO_Mitosis 
+docker compose up -d
+docker compose up -d	# needs 2 starts, idk why
+cd programs/GUI/
+python3 gui.py
+
+maybe needs mkdirs to keep structure
+
+
+Traceback (most recent call last):
+  File "/home/czi_ukj/Schreibtisch/YOLO_Mitosis/programs/GUI/gui.py", line 9, in <module>
+    import aicspylibczi as asczi
+ModuleNotFoundError: No module named 'aicspylibczi'
+
+maybe check docker
+
+
+csv multiple slides in 1 file
+
+for coord, row in zip(coords_of_all, timeseries_read)
+needs to be
+for id, coord, row in zip(list_point_ids, coords_of_all, timeseries_read)
+
+list_point_ids = 
+
+curr data
+csv_name_data = csv_name_base + 'point_data' + '.csv'
+    with open(csv_name_data, 'w', newline = '', encoding = 'utf-8-sig') as w:
+        writer = csv.writer(w, dialect = 'excel') # delimiter = ';'
+        for slide in slides:
+        	if slide_data
+        writer.writerow(['point id', 'type', 'confidence', 'coord x','y', 'slide'])
+        point_list = db.points_for_list()
+        for point in point_list:
+            writer.writerow(point)
+
+
+db.points_in_czi gets to many ids 
+
+
+21.08.
+
+all in subplots
+
+in gui
+
+show_point(self, coord, channel):
+        self.set_channels()
+        img_id = self.curr_img_id_read
+        img_size = self.img_size.text()
+        timepoint = db.get_img_time(img_id)
+        timepoint = int(timepoint)
+        channel = int(channel)
+        czi_here = asczi.CziFile(str(self.czi_path))
+        czi_part, _ = czi_here.read_image()
+        # imgarr_here = czi_part[0, 0, (timepoint-1) , (channel-1), 0, :, ]
+        
+        imgarr_all = czi_part[0, 0, :, (channel-1), 0, :, ]
+        imgarr_rgb = rgb_split.rgb_split_solo(imgarr_all, timepoint)
+
+        imgarr_rgb = imgarr_rgb.astype(np.float32)
+        vmin, vmax = np.percentile(imgarr_rgb, [5, 95])    # no outliers
+        imgarr_rgb_clipped = np.clip((imgarr_rgb - vmin) / (vmax - vmin), 0, 1)
+        
+        add_width = int(int(img_size)/2)
+        x_min = int(coord[0]) - add_width
+        x_max = int(coord[0]) + add_width
+        y_min = int(coord[1]) - add_width
+        y_max = int(coord[1]) + add_width
+        
+        point_arr = imgarr_rgb_clipped[y_min:y_max , x_min:x_max]
+        
+        point_type = db.type_of_point(coord, img_id)
+        point_title = str('channel ' + str(channel) + ' , ' + str(coord) + ' , ' + point_type)
+        # plt.figure()
+        # plt.xlim(0, int(img_size))
+        # plt.ylim(0, int(img_size))
+        # plt.title('channel ' + str(channel) + ' , ' + str(coord) + ' , ' + point_type)
+        # plt.xlabel(str(x_min) + ' - ' + str(x_max))
+        # plt.ylabel(str(y_min) + ' - ' + str(y_max))
+        # plt.imshow(point_arr)
+        
+        return([point_title, point_arr])
+        
+
+
+plt.subplot(2,2,3)
+plot_timespan(timepoint, times, area_in_time, coord, channel_name)
+
+plt.subplot(2,2,4)
+plot_timespan(timepoint, times, area_in_time, coord, channel_name)
+
+
+plot_full_coord(self, coord):
+    self.set_channels()
+    img_id_look = self.curr_img_id_look
+    read_channel = int(self.curr_read_channel)
+    look_channel = int(self.curr_look_channel)
+    radius = self.curr_radius.value()
+    timepoint = db.get_img_time(img_id_look)
+    timespan = self.curr_timespan.value()
+    img_size = self.img_size.text()
+    
+    czi_here = asczi.CziFile(str(self.czi_path))
+    czi_part, _ = czi_here.read_image()
+    imgarr_all_read = czi_part[0, 0, :, read_channel-1, 0, :, :]
+    imgarr_all_look = czi_part[0, 0, :, look_channel-1, 0, :, :]
+    
+    add_width = int(int(img_size)/2)
+    x_min = int(coord[0]) - add_width
+    x_max = int(coord[0]) + add_width
+    y_min = int(coord[1]) - add_width
+    y_max = int(coord[1]) + add_width
+    
+    img_list_read = []
+    img_list_look = []
+    
+    for img in imgarr_all_read:
+        img_list_read.append(img)
+
+    for img in imgarr_all_look:
+        img_list_look.append(img)
+        
+    point_title_read, point_arr_read = self.show_point(coord, read_channel)
+    point_title_look, point_arr_look = self.show_point(coord, look_channel)
+    
+    plt.figure()
+    plt.subplot(2,2,1)
+    plt.xlim(0, int(img_size))
+    plt.ylim(0, int(img_size))
+    plt.title(point_title_look)
+    plt.xlabel(str(x_min) + ' - ' + str(x_max))
+    plt.ylabel(str(y_min) + ' - ' + str(y_max))
+    plt.imshow(point_arr_look)
+    
+    plt.subplot(2,2,2)
+    plt.xlim(0, int(img_size))
+    plt.ylim(0, int(img_size))
+    plt.title(point_title_read)
+    plt.xlabel(str(x_min) + ' - ' + str(x_max))
+    plt.ylabel(str(y_min) + ' - ' + str(y_max))
+    plt.imshow(point_arr_read)
+    
+    plt.subplot(2,2,3)
+    read_areas.timespan_area(coord, img_list_look, radius, timepoint, timespan, look_channel)
+    
+    plt.subplot(2,2,4)
+    read_areas.timespan_area(coord, img_list_read, radius, timepoint, timespan, read_channel)
+    
+needs everything as array
+
+
+
+
+
+
+
+aveable db:
+conn = sqlite3.connect('test.db')
+
+
+
+
+
+
+
+
+
+
+pre csv db points filter
+
+coords_all.append(img_id, coords_box, str(label), czi_name, modelname, conf)
+results_img.append([curr_name, tile_coords])
+
+main.results_imgs = 
+list of [tile_name, [new_point_list]]
+
+for img in range(len(results_imgs)):
+        full_img_coords = []
+        for tile in range(len(results_imgs[img])):
+            tile_coords = results_imgs[img][tile][1][1]
+
+
+coords_by_img[-1][0]
+Out[50]: 
+[67,
+ [405, 650],
+ 'apoptosis',
+ 'B2+CTRL_d2x2-FAv-Spy650.czi',
+ 'model61.pt',
+ 0.56]
+
+sort by coords_by_img[n][0][1]
+
+img[c] soll coord
+
+for img in coords_by_img:
+    for point in img:
+        coord = point[1]
+
+coord = img[n][1]
+
+works
+
+
+
+
+
+
+
+
+for optional plotting
+all plots
+
+self.show_img
+
+read_areas.timespan_area
+gui.show_point
+
+
+plot_full_coord(self, coord):
+        self.set_channels()
+        self.get_img_id_read()
+        self.get_img_id_look()
+        czi_name = self.curr_czi
+        read_channel = int(self.curr_read_channel)
+        look_channel = int(self.curr_look_channel)
+        img_id_read = self.curr_img_id_read
+        img_id_look = self.curr_img_id_look
+        timepoint = db.get_img_time(img_id_look)
+        timespan = self.curr_timespan.value()
+        timediff = int(timespan/2)
+        img_size = self.img_size.text()
+        radius = self.curr_radius.value()
+        point_type = db.type_of_point(coord, img_id_read)
+        
+        times = []
+        for t in range(timepoint-timediff, timepoint+timediff+1):         # +1 to get 2 over t, python is weird
+            times.append(t)
+        
+        # from gui
+        czi_here = asczi.CziFile(str(self.czi_path))
+        czi_part, _ = czi_here.read_image()
+        imgarr_all_read = czi_part[0, 0, :, read_channel-1, 0, :, :]
+        imgarr_all_look = czi_part[0, 0, :, look_channel-1, 0, :, :]
+        
+        add_width = int(int(img_size)/2)
+        x_min = int(coord[0]) - add_width
+        x_max = int(coord[0]) + add_width
+        y_min = int(coord[1]) - add_width
+        y_max = int(coord[1]) + add_width
+        
+        img_list_read = []
+        img_list_look = []
+        
+        for img in imgarr_all_read:
+            img_list_read.append(img)
+        
+        for img in imgarr_all_look:
+            img_list_look.append(img)
+        
+        area_in_time_read = []
+        area_in_time_look = []
+        
+        # from read_areas.timespan_area
+        for t in range(timepoint-timediff, timepoint+timediff+1):         # +1 to get 2 over t, python is weird
+            try:
+                area_in_t_read = read_areas.read_area(coord, radius, img_list_read[t])
+                area_in_time_read.append(float(np.mean(list(area_in_t_read))))
+                area_in_t_look = read_areas.read_area(coord, radius, img_list_look[t])
+                area_in_time_look.append(float(np.mean(list(area_in_t_look))))
+            except IndexError:
+                break
+
+
+        point_title_read, point_arr_read = self.prepare_point(coord, read_channel)
+        point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
+        
+        plt.figure(figsize=(25, 10))	# plotting step by step after figure() works
+        plt.title(czi_name + '\n frame ' + str(timepoint) + ' , ' + str(coord) + ' , ' + point_type , fontsize = 20)
+        plt.axis('off')
+        
+        
+        plt.subplot(2,2,1)
+        plt.xlim(0, int(img_size))
+        plt.ylim(0, int(img_size))
+        plt.title(point_title_look)
+        plt.xlabel(str(x_min) + ' - ' + str(x_max))
+        plt.ylabel(str(y_min) + ' - ' + str(y_max))
+        plt.imshow(point_arr_look)
+        
+        plt.subplot(2,2,2)
+        plt.xlim(0, int(img_size))
+        plt.ylim(0, int(img_size))
+        plt.title(point_title_read)
+        plt.xlabel(str(x_min) + ' - ' + str(x_max))
+        plt.ylabel(str(y_min) + ' - ' + str(y_max))
+        plt.imshow(point_arr_read)
+        
+        # problem with plot_timespan, creates own figure
+        # nvm, plot after figure works
+        
+        plt.subplot(2,2,3)
+        read_areas.plot_timespan(timepoint, times, area_in_time_look, coord, look_channel)
+        
+        plt.subplot(2,2,4)
+        read_areas.plot_timespan(timepoint, times, area_in_time_read, coord, read_channel)
+
+
+
+
+first row works
+needs diagram
+
+in read_areas.plot_timespan
+plt.plot(times, area_in_time, label = str(coord))
+ValueError: x and y must have same first dimension, but have shapes (6,) and (3,)
+
+times = 
+for t in range(timepoint-timediff, timepoint+timediff+1):
+        times.append(t)
+area_in_time = 
+area_in_t_look = read_areas.read_area(coord, radius, img_list_look[t])
+area_in_time_look.append(float(np.mean(list(area_in_t_look))))
+
+
+for t in range(timepoint-timediff, timepoint+timediff+1):         # +1 to get 2 over t, python is weird
+            times.append(t)
+            try:
+                area_in_t_read = read_areas.read_area(coord, radius, img_list_read[t])
+                area_in_time_read.append(float(np.mean(list(area_in_t_read))))
+
+times.append is 2 times
+was alr at beginning
+
+need timespan_area not plot_timespan. need to save values
+
+plt.subplot(2,2,3)
+read_areas.plot_timespan(timepoint, times, area_in_time_look, coord, look_channel)
+
+
+timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channel_name)
+read_areas.plot_timespan(timepoint, times, area_in_time_read, coord, read_channel)
+
+
+save_timespan(czi_name, timepoint, coord, area_in_time, channel_name)
+
+
+problem with save_timespan
+img_id = db.img_id_channel_time(czi_name, channel, timepoint)
+point_id = db.get_point_id(coord, img_id)
+
+prob db.img_id_channel_time no result
+
+i.e.
+
+img_id : 83
+coord : (1724, 242)
+
+the 2-channel problem
+	needs -69 or other 
+
+channel saved with read
+save_timespan(czi_name, timepoint, coord, area_in_time, channel_name, read_channel)
+img_id = db.img_id_channel_time(czi_name, read_channel, timepoint)
+
+timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel)
+
+works
+
+
+
+concept showing channels / reference optional
+buttons instead of tile parts (keep them in code)
+button for self.compare_channels()
+works
+
+get xlsx-saving into all timespan and series
+
+
+plot_timespan(timepoint, times, area_in_time, coord, channel_name)
+plot_series(coord, channel_name, timepoint, area_in_time)
+
+
+
+timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel)
+series_area(coord, img_list, img_id, radius, czi_name, channel_name, timepoint)
+
+works
+
+
+to load all images:
+plot in extra, only implement in single area
+
+was alr
+
+timespan_img detecs none
+check
+
+error: module 'programs.databases.database' has no attribute 'img_id_by_channel_time'
+
+
+25.08.
+
+problem:
+single_area: searches for regular point_data.xlsx
+saved with date
+possible solution: 'input date in format YYYMMDD'
+
+date_input = 
+if date_display = None
+date_input = today
+date in
+save_timespan
+timespan_area(_both)
+timespan_image
+timespan_czi
+area_detecting(_gui)
+
+works
+
+problem:
+timespan_img doesnt save all in xlsx, even with timespan_area
+
+needs format like plot series
+2 imgarr_all
+
+coords_in_img, timepoint, img_list, radius, timespan, class_labels, read_channel, look_channel, czi_name, date
+
+
+
+img_list_read = []
+img_list_look = []
+
+for img in imgarr_all_read:
+    img_list_read.append(img)
+
+for img in imgarr_all_look:
+    img_list_look.append(img)
+
+timespan_img_read = timespan_image(coords_in_img, timepoint, img_list_read, radius, timespan, class_labels, look_channel, read_channel, czi_name, date)
+
+
+26.08.
+
+for coordlist in coords_by_img:
+        while True:
+            for c in coordlist:
+                print(c)
+
+no output
+
+for coordlist in coords_by_img:
+	works
+
+problem was the while True,
+break was for the 'for'
+
+
+in read areas.timespan_czi(img_list, img_id_list, radius, timespan, class_labels, czi_name, channel_name, read_channel, date)
+
+
+read image 41 | time in czi: 41
+read image 42 | time in czi: 42
+area in channel  2 , frame  42 (1283, 430)  :  [703.3333333333334, 580.2592592592592, 653.2222222222222, 716.8888888888889, 644.1111111111111, 658.7777777777778, 620.3333333333334]
+read image 43 | time in czi: 43
+
+with timespan_img
+area in channel  1 , frame  41 (142, 856)  :  [528.925925925926, 511.2962962962963, 599.8148148148148, 666.9629629629629, 617.6666666666666, 646.1851851851852, 619.6296296296297]
+area in channel  1 , frame  41 (356, 97)  :  [1419.1851851851852, 1522.888888888889, 1614.111111111111, 1554.3333333333333, 1654.4444444444443, 1551.0, 1550.888888888889]
+area in channel  1 , frame  41 (356, 550)  :  [443.74074074074076, 494.48148148148147, 461.55555555555554, 488.22222222222223, 461.962962962963, 466.0740740740741, 470.7037037037037]
+... 
+
+need timespan_image in timespan_czi
+
+ids not even start of new frames
+
+for img_id in img_id_list:
+        try:
+only tries once
+	db.point by img_id
+for point in points_here:
+timespan_area(
+
+need new timespan_czi
+
+
+timespan_image(coords_in_img, timepoint, img_list, radius, timespan, class_labels, channel_name, read_channel, czi_name, date)
+timespan_czi(img_list, img_id_list, radius, timespan, class_labels, channel_name, read_channel, czi_name, date)
+
+need coords_in_img, timepoint, img_id_list
+
+
+points = db.points_in_img(i)
+works
+
+changed timespan_image output
+return(coords_of_areas)
+
+all detected but not saved
+
+
+27.08.
+
+full_func saves xlsx points with fulltime and timespans
+
+
+28.08.
+
+self.timepoint += 1
+if self.timepoint == len(img_list_read) -3:
+    self.timepoint = 1
+            
+needs -3 to get back to 65
+
+self.timepoint -= 1
+if self.timepoint == 0:
+    self.timepoint = len(img_list_read) -1 
+
+self.timepoint -= 1
+if self.timepoint == 0:
+    self.timepoint = len(img_list_read) -4 
+
+
+areas of image doesnt use curr date
+
+curr_date = Widget
+works now
+
+31.08.
+
+need a set_date
+date = self.display_date.text()
+
+
+skip in plot_full_series
+change image, move red line
+del red line, draw new
+change timepoint
+
+    def show_timeseries(self, coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date):
+
+        timepoint = self.timepoint
+        area_in_time_read = db.series_from_here(coord, img_id_read)
+        area_in_time_look = db.series_from_here(coord, img_id_look)
+        
+        point_title_read, point_arr_read = self.prepare_point(coord, read_channel)
+        point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
+
+        self.plot_ol.clear()
+        self.plot_or.clear()
+        self.plot_ul.clear()
+        self.plot_ur.clear()
+        
+        self.plot_ol.set_xlim(0, int(img_size))
+        self.plot_ol.set_ylim(0, int(img_size))
+        self.plot_ol.set_title(point_title_look)
+        self.plot_ol.set_xlabel(str(x_min) + ' - ' + str(x_max))
+        self.plot_ol.set_ylabel(str(y_min) + ' - ' + str(y_max))
+        self.plot_ol.imshow(point_arr_look)
+        
+        self.plot_or.set_xlim(0, int(img_size))
+        self.plot_or.set_ylim(0, int(img_size))
+        self.plot_or.set_title(point_title_read)
+        self.plot_or.set_xlabel(str(x_min) + ' - ' + str(x_max))
+        self.plot_or.set_ylabel(str(y_min) + ' - ' + str(y_max))
+        self.plot_or.imshow(point_arr_read)
+        
+        plt.sca(self.plot_ul)
+        read_areas.plot_series(timepoint, area_in_time_look, coord, look_channel)
+        
+        plt.sca(self.plot_ur)
+        read_areas.plot_series(timepoint, area_in_time_read, coord, read_channel)
+        
+        self.title_obj.set_text(czi_name + '\n frame ' + str(timepoint) + ' , ' + str(coord) + ' , ' + point_type)
+        
+        self.plots.canvas.draw_idle()
+        self.plots.canvas.flush_events()
+        
+        
+    
+    # test area for buttons
+    
+    def prev_point_image(self, coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, len_czi, point_type, img_size, x_min, x_max, y_min, y_max, date):
+        self.timepoint -= 1
+        if self.timepoint == 0:
+            self.timepoint = len_czi -4 
+        self.show_timeseries(coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date)
+
+
+    def next_point_image(self, coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, len_czi, point_type, img_size, x_min, x_max, y_min, y_max, date):
+        self.timepoint += 1
+        if self.timepoint == len_czi -3:
+            self.timepoint = 1
+        self.show_timeseries(coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date)
+
+
+    def plot_full_series(self, coord):
+        self.set_channels()
+        self.get_img_id_read()
+        self.get_img_id_look()
+        czi_name = self.curr_czi
+        read_channel = int(self.curr_read_channel)
+        look_channel = int(self.curr_look_channel)
+        img_id_read = self.curr_img_id_read
+        img_id_look = self.curr_img_id_look
+        timepoint = db.get_img_time(img_id_look)
+        self.timepoint = timepoint
+        img_size = self.img_size.text()
+        point_type = db.type_of_point(coord, img_id_read)
+        radius = self.curr_radius.value()
+        date = self.display_date.text()
+        
+        
+        czi_here = asczi.CziFile(str(self.czi_path))
+        len_czi = czi_here.get_dims_shape()[0]['T'][1]
+        
+        add_width = int(int(img_size)/2)
+        x_min = int(coord[0]) - add_width
+        x_max = int(coord[0]) + add_width
+        y_min = int(coord[1]) - add_width
+        y_max = int(coord[1]) + add_width
+        
+        point_title_read, point_arr_read = self.prepare_point(coord, read_channel)
+        point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
+        
+        fig = plt.figure(figsize=(25, 10))    	# plotting step by step after figure() works
+        self.plots = fig
+        self.title_obj = fig.suptitle(czi_name + '\n frame ' + str(self.timepoint) + ' , ' + str(coord) + ' , ' + point_type, fontsize=20)
+        # fig.axis('off')
+        
+        
+        self.plot_ol  = fig.add_subplot(2, 2, 1)
+        self.plot_or  = fig.add_subplot(2, 2, 2)
+        self.plot_ul = fig.add_subplot(2, 2, 3)
+        self.plot_ur = fig.add_subplot(2, 2, 4)
+        
+        # 2 buttons, left back, right next
+        self.ax_prev = plt.axes((0.05, 0.5, 0.05, 0.075))
+        self.butt_prev = Button(self.ax_prev, 'Previous')
+        self.butt_prev.on_clicked(lambda event: self.prev_point_image(coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, len_czi, point_type, img_size, x_min, x_max, y_min, y_max, date))
+        
+        self.ax_next = plt.axes((0.9, 0.5, 0.05, 0.075))
+        self.butt_next = Button(self.ax_next, 'Next')
+        self.butt_next.on_clicked(lambda event: self.next_point_image(coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, len_czi, point_type, img_size, x_min, x_max, y_min, y_max, date))
+        
+        self.show_timeseries(coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date)
+        
+works
+changes img, moves red line
+
+
+physical database
+
+db_name =czi_name + '_' + date + '.sql'
+
+ProgrammingError: 1044 (42000): Access denied for user 'local_user'@'localhost' to database 'czi_20260831_132757'
+
+https://chat2db.ai/resources/blog/error-1044-in-mysql
+
+GRANT ALL PRIVILEGES ON database_name.* TO 'username'@'hostname';
+
+cur.execute("SHOW GRANTS FOR 'local_user'@'localhost'")
+
+terminal
+sudo mysql
+GRANT CREATE, ALTER, SELECT, DROP ON *.* TO 'local_user'@'localhost';
+FLUSH PRIVILEGES;
+
+now works
+
+saving file
+https://dev.mysql.com/doc/refman/8.4/en/mysqldump-sql-format.html
+
+dumpname = database_name + '.sql'
+mysqldump --databases database_name > dump.sql
+
+mysql command requires package subprocess, for C code, and os
+
+dump_name = database_name
+host = 'localhost'
+user = 'local_user'
+
+query = [
+        dump_name,
+        '-h', host,
+        '-u', user,
+        '--databases', database_name,
+        '--result-file', str(dumpname)
+    ]
+subprocess.run(cmd, capture_output=True, text=True)
+
+return dump_name
+
+
+stderr: mysqldump: Error: 'Access denied; you need (at least one of) the PROCESS privilege(s) for this operation' when trying to dump tablespaces
+
+has 1,5kb
+
+
+01.09.
+
+connecting sql
+
+dump_name = data_path/('databases/'+database_name + '.sql')
+database_name = czi_name + '_' + str(date)
+
+
+def load_db(dump_name):
+    host = 'localhost'
+    user = 'local_user'
+    with open(dump_name, 'r') as f:
+        result = subprocess.run(
+            ['mysql', '-h', host, '-u', user],
+            stdin=f,
+            capture_output=True,
+            text=True
+            )
+
+    if result.returncode != 0:
+        raise RuntimeError(f"mysql restore failed: {result.stderr}")
+
+    print(f"Restored from {dump_name}")
+
+
+def connect_to_db(database_name):
+    conn = mysql.connector.connect(
+    	host = 'localhost'
+    	user = 'local_user'
+        database=database_name,   # <-- this makes it the active database
+        autocommit=False,
+        connection_timeout=10,
+        use_pure=True
+    )
+    cur = conn.cursor(buffered=True)
+    return conn, cur
+
+load_db(data_path/('databases/'+database_name + '.sql'))
+conn, cur = connect_to_db(database_name = czi_name + '_' + str(date))
+
+def save_db(czi_name):
+    database_name = setup_db(czi_name)
+    dump_db(database_name)
+    
+def reload_db(dump_name, database_name, czi_name, date):
+    load_db(dump_name)
+    connect_to_db(database_name)
+    load_db(data_path/('databases/'+database_name + '.sql'))
+    conn, cur = connect_to_db(database_name = czi_name + '_' + str(date))
+    return conn, cur
+
+dump_name = save_db(czi_name)
+conn, cur = reload_db(dump_name, database_name, czi_name, date)
+
+how in class?
+self.conn, self.cur ?
+
+
+option: 
+keep current state 'czi_imgs_tiles'
+add save, load, clear(inbetween)
+
+clear = db.reset_tables()
+atexit.register(lambda: (cur.close(), conn.close()))
+
+
+def dump_db(database_name, czi_name):
+    date = datetime.today().strftime('%Y%m%d')  
+    sql_name = czi_name[:-4] + '_' + date
+    dump_name = data_path/('databases/' + sql_name + '.sql')
+    host = conn._host
+    user = conn.user
+    
+    query = [
+            'mysqldump',
+            '-h', host,
+            '-u', user,
+            '--databases', database_name,
+            '--result-file', str(dump_name)
+        ]
+    result = subprocess.run(query, capture_output=True, text=True)
+    
+    print("return code:", result.returncode)
+    print("stdout:", result.stdout)
+    print("stderr:", result.stderr)
+    
+    return dump_name
+
+works with database_name = 'czi_imgs_tiles'
+
+now load_db and connect_to_db must work and get other conn, cur online
+
+works
+
+path = Path(__file__).resolve().parent.parent.parent
+data_path = path/'data/'
+
+db_host = 'localhost'
+db_user = 'local_user'
+db_name = 'czi_imgs_tiles'
+
+x = 0
+while True:
+    try:
+        conn = mysql.connector.connect(
+            host = db_host,
+            user = db_user,
+            database = db_name,
+            autocommit=False,
+            connection_timeout=10,
+            use_pure=True)
+        
+        break
+    except Exception:
+        print('Loading ', end='')
+        for x in range(16):
+            print('#', end='')
+            time.sleep(5)    
+            if x == 15:
+                break
+            x += 1
+
+        
+    except mysql.connector.Error as e:
+        print(e)
+    
+cur = conn.cursor(buffered = True)
+atexit.register(lambda: (cur.close(), conn.close()))
+
+# to save databese
+
+def dump_db(czi_name):
+    date = datetime.today().strftime('%Y%m%d_%H%M%S')  
+    sql_name = czi_name[:-4] + '_' + date
+    dump_name = data_path/('databases/' + sql_name + '.sql')
+    
+    query = [
+            'mysqldump',
+            '-h', db_host,
+            '-u', db_user,
+            '--no-tablespaces',
+            db_name,
+            '--result-file', str(dump_name)
+        ]
+    result = subprocess.run(query, 
+                            capture_output=True, 
+                            text=True)
+    
+    return dump_name
+
+# to read sql
+
+def load_db(dump_name):
+    with open(dump_name, 'r') as f:
+        result = subprocess.run(
+            ['mysql', '-h', db_host, '-u', db_user, db_name],
+            stdin=f,
+            capture_output=True,
+            text=True
+            )
+
+
+def connect_db():
+    conn = mysql.connector.connect(
+        	host = db_host,
+        user = db_user,
+        database = db_name,   # <-- this makes it the active database
+        autocommit=False,
+        connection_timeout=10,
+        use_pure=True
+    )
+    cur = conn.cursor(buffered=True)
+    return conn, cur
+
+    
+def reload_db(dump_name):
+    dump_path = data_path/('databases/' + dump_name + '.sql')
+    load_db(dump_path)
+    conn, cur = connect_db()
+    return conn, cur
+
+def close_db(czi_name):
+    dump_db(czi_name)
+    reset_tables()
+    
+reload_db needs 'B2+CTRL_d2x2-FAv-Spy650_20260901_151603'
+    
+in GUI
+reset_data = close_db
+
+    def load_data(self):
+        self.sql_path, _ = qwid.QFileDialog.getOpenFileName(self, 'Select database', str(data_path/'databases/'))
+        name_path = Path(self.sql_path)
+        self.curr_sql = str(name_path.name)[:-4]
+        self.database_display.setText(self.curr_sql)
+        db.reload_db(self.curr_sql)
+        
+works
+
+
+03.02.
+
+    def save_data(self):
+        czi_name = self.curr_czi
+        db.dump_db(czi_name)
+with button
+saves sql, later reloadable
+
+name later changeable
+
+
+to display mutliple channels
+in czi_read.display_channels
+for img in display_images:
+        plt.subplot(1, num_channels, n)
+        plt.imshow(img, cmap='gray')
+
+display_channels needs num_channels
+channel_img now returns num_channels
+
+problem in db.coords_by_image(czi_name, read_channel)
+
+def coords_by_image(czi_name, read_channel):
+    img_ids = img_ids_by_channel(czi_name, read_channel)
+    coords_by_ids = []
+    for idi in img_ids:
+        # while True:
+        #     try:
+                coords_by_ids.append(coords_from_image(idi))
+            # except:
+            #     break
+    return coords_by_ids
+unsure needed
+
+error
+self.czi_to_series_gui()
+main.czi_to_timeseries_gui
+read_areas.area_fulltime_czi
+db.coords_by_image(czi_name, read_channel)
+coords_from_image(idi)
+coords_from_image(img_id):
+    query = """
+        SELECT p.xp, p.yp
+        FROM points p
+        JOIN images i ON p.img_id = i.img_id
+        WHERE i.img_id = %s;
+    """
+    cur.execute(query, (img_id,))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    rows_once = list(dict.fromkeys(rows))
+    conn.commit()
+    return rows_once
+
+
+main problem:
+with no new_point some later funcs, like in read_areas, dont work
+
+
+07.09.
+
+pic_split.split_directory_by_czi
+problem in save_img(img, name, take_path, save_path, img_id, channel)
+
+ for y in range(len(full_im)):       # y-line im gesamt
+        for x in range(len(full_im[y])):        # x-column in y-line
+            im = Image.fromarray(full_im[y][x])
+TypeError: Cannot handle this data type: (1, 1, 640, 3), |u1
+
+full_im = create_image(img, img_id, channel)
+works
+
+full_im = create_image works
+Image.fromarray(full_im[y][x]) fails
+
+error must be result of create_image
+
+len(full_im)
+Out[44]: 3
+
+len(full_im[0])
+Out[45]: 4
+
+len(full_im[0][0])
+Out[46]: 640
+
+len(full_im[0][0][0])
+Out[47]: 640
+
+len(full_im[0][0][0][0])
+Out[48]: 3
+
+
+08.09
+
+working in main
+    splitted_img_list = []
+    
+    for t in range(len(rgb_list)):
+        try:
+            img = rgb_list[t]
+            img_id = img_id_list_read[t]
+            splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, read_channel, img_id)
+            splitted_img_list.append([splitted, img_id])       # splitted = all_splitted of img
+            
+        except mysql.connector.errors.IntegrityError:
+            img = rgb_list[t]
+            img_id = img_id_list_read[t]
+            splitted, tile_coords_all = pic_split.create_image_exist(img, img_id, read_channel)
+            tile_names = db.get_tiles_from_image(img_id)
+            splitted_img_list.append([splitted, img_id])
+
+pic_split.split_directory_by_czi(take_path, save_path, channel, czi_name_here)
+fails
+
+pic_split.tiles_from_czi(img, czi_name, read_channel, img_id)
+works, but doesnt save
+	only create_image
+
+os.mkdir for every step
+/channel_2/frame_0001/tile_0_0.png
+channel and frame
+
+fixed
+for y in range(len(full_im[0])):       # y-line im gesamt
+        for x in range(len(full_im[0][y])):        # x-column in y-line
+            im = Image.fromarray(full_im[0][y][x])
+
+def save_img(img, name, take_path, save_path, img_id, channel):
+    
+    print('splitting : ', name)
+    full_im = create_image(img, img_id, channel)
+
+    for y in range(len(full_im[0])):       # y-line im gesamt
+        for x in range(len(full_im[0][y])):        # x-column in y-line
+            im = Image.fromarray(full_im[0][y][x])
+            # set_name(tile_id, 'tile_' + str(y) + '_' + str(x))
+            
+            im.save((save_path) + '/' + ('tile_' + str(y) + '_' + str(x) + '.png'))
+            
+
+def split_directory(take_path, save_path, channel, czi_name):
+    import programs.databases.database as db # needed in main
+    listed_pics = sorted(os.listdir(take_path))
+    
+    while True:
+        try:
+            os.mkdir(save_path)
+        except FileExistsError: 
+            break
+        
+    for pic in listed_pics:                       # name pic.png
+        single_pic_name = str(pic)
+        img_name = str(take_path) + '/' + single_pic_name
+        dir_name = str(save_path) + '/' + single_pic_name[4:-4]
+        
+        while True:
+            try:
+                os.mkdir(dir_name)
+            except FileExistsError: 
+                break
+        
+        img = load_img(img_name)
+        
+        database_name = single_pic_name[4:-4]
+        
+        print([czi_name, channel, database_name])
+        img_here = tuple([czi_name, channel, database_name])
+        img_id = db.get_img_id(img_here)
+        
+        # print('image tiles created')
+        save_img(img, single_pic_name, take_path, dir_name, img_id, channel)
+
+        # print('image saved')
+
+works
+
+
+coords-part
+
+break down, not main?
+would need
+img_coords_list(splitted_img_list, tile_basics, model, modelname, need_conf, class_labels, czi_name)
+
+
+
+in main.czi_to_coords_gui(data_path, czi_name, channel, confi)
+TypeError: img_coords_list() missing 2 required positional arguments: 'class_labels' and 'czi_name'
+
+coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels)
+img_coords_list(splitted_img_list, tile_basics, model, modelname, need_conf, class_labels, czi_name)
+modelname, czi_name
+
+
+for direct use img_coords_list in gui
+modelname = self.modelname_display.text()
+train_name = 'yolo_models/' + modelname
+train_path = data_path/train_name
+model = YOLO(train_path)
+need_conf = int(self.curr_confi.text())
+class_labels = self.class_labels
+czi_name = self.curr_czi
+read_channel = int(self.curr_read_channel)
+
+splitted_img_list = 
+tile_basics = 
+
+
+
+splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, channel, img_id)
+
+# db.set_img_czi(img_id, czi_id)
+img = rgb_list[t]
+img_id = img_id_list[t]
+splitted, tile_coords_all = pic_split.create_image_exist(img, img_id, channel)
+tile_names = db.get_tiles_from_image(img_id)
+splitted_img_list.append([splitted, img_id])
+
+
+
+
+pic_split_path = data_path/(f'small_data/split_data/{czi_name}/channel_{read_channel}') 
+
+tile_list = []
+pic_dir_list = sorted(os.listdir(pic_split_path))
+for frame_name in pic_dir_list:
+	tile_list = os.listdir(pic_split_path/frame_name)
+tile_list = sorted(tile_list)
+splitted_img_list = []
+img_id_list = db.img_ids_by_channel(czi_name, read_channel)
+img_id_index = 0
+for frame_name in pic_dir_list:
+	img_id = img_id_list[img_id_index]
+	for tile_name in tile_list:
+		tile_path = pic_split_path/frame_name/tile_name # path
+		tile_here = np.array(Image.open(tile_path))
+		splitted_img_list.append([tile_here, img_id])
+
+	img_id_index += 1	
+
+tile_basics = db.get_tile_coords_from_image(img_id_list[0])
+
+
+option with loading rgb
+
+rgb_list = []
+
+rgb_path = data_path/(f'small_data/rgb_data/{czi_name}/channel_{read_channel}') 
+
+pic_list = sorted(os.listdir(rgb_path))
+img_id_list = db.img_ids_by_channel(czi_name, read_channel)
+img_id = img_id_list[img_id_index]
+for frame_name in pic_list:
+	pic_path = rgb_path/frame_name
+	pic_here = np.array(Image.open(pic_path))
+	rgb_list.append(pic_here)
+
+still needs split time
+
+
+has wrong dims, is not in (4, 3) but (1, 12)
+
+
+problems in 
+if img[c][0] in range(img[c-1][0]-50,img[c-1][0]+50) and img[c][1] in range(img[c-1][1]-50,img[c-1][1]+50):
+unsupported operand type(s) for -: 'list' and 'int'
+
+
+
+
+
+
+
+
+
