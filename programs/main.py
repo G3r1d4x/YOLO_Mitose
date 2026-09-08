@@ -584,23 +584,22 @@ def coords_main_gui(data_path, czi_name, channel):
 
 # czi_name = 'B2+CTRL_d2x2-FAv-Spy650.czi'
 
-def czi_to_coords_gui(data_path, czi_name, channel, confi):
+def czi_to_coords_gui(data_path, czi_name, channel, confi, model, modelname):
 
-    czi_path = data_path/'czi_data'/str(czi_name)
-    czi_here = asczi.CziFile(str(czi_path))
+    rgb_list = []
+
+    rgb_path = data_path/(f'small_data/rgb_data/{czi_name}/channel_{read_channel}') 
     
-    tiem = czi_here.get_dims_shape()[0]['T'][1]
-    czi_part, _ = czi_here.read_image()
-    imgarr_all = czi_part[0, 0, :, (int(channel)-1), 0, :]  # correct (69, 1557, 2290)
-    czi_id = db.get_czis_id(czi_name)
-    
-    img_list, img_id_list = list_imgs(tiem, imgarr_all, czi_name, czi_id, channel)
-            
-    rgb_list = rgb_split.rgb_split(img_list)    # arrays
-    
-    # state: large image in rgb
-    
+    pic_list = sorted(os.listdir(rgb_path))
+    img_id_list = db.img_ids_by_channel(czi_name, read_channel)
+
+    for frame_name in pic_list:
+        	pic_path = rgb_path/frame_name
+        	pic_here = np.array(Image.open(pic_path))
+        	rgb_list.append(pic_here)
+        
     splitted_img_list = []
+
     
     for t in range(len(rgb_list)):
         try:
@@ -631,10 +630,11 @@ def czi_to_coords_gui(data_path, czi_name, channel, confi):
     
     need_conf = int(confi)/100
 
-    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels)    # needs array
+    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, modelname, need_conf, class_labels, czi_name)    # needs array
     # maybe need all_splitted again
     print('basic coords read')
     print('now sorting them')
+    
     coords_by_img = []
     
     for img in range(len(results_imgs)):
@@ -648,8 +648,8 @@ def czi_to_coords_gui(data_path, czi_name, channel, confi):
     # cut doubles
     for img in coords_by_img:       # ==in range 67
         for c in range(len(img) - 1, 0, -1):       # c = any coord_pair
-            if img[c][0] in range(img[c-1][0]-50,img[c-1][0]+50) and img[c][1] in range(img[c-1][1]-50,img[c-1][1]+50):
-                del(img[c])   
+            if img[c][1][0] in range(img[c-1][1][0]-50,img[c-1][1][0]+50) and img[c][1][1] in range(img[c-1][1][1]-50,img[c-1][1][1]+50):
+                del(img[c])
                 
     return(coords_by_img)
     print('finished coords from', czi_name)
@@ -672,8 +672,6 @@ def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, mode
     rgb_list = rgb_split.rgb_split(img_list)    # arrays
     
     # state: large image in rgb
-    
-    splitted_img_list = []
     
     for t in range(len(rgb_list)):
         try:
