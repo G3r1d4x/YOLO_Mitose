@@ -87,7 +87,7 @@ def rgbsplitsave(von, hin):
 
         imback1 = cv2.merge([r1,g2,b3])     # überlagertes bild
         
-        cv2.imwrite((hin) / ('small_data/rgb_' + namelistshort[i-2]) , imback1)    # (name, file) i-2 für name der ersten zusammengelegten
+        cv2.imwrite((hin) / ('rgb_' + namelistshort[i-2]) , imback1)    # (name, file) i-2 für name der ersten zusammengelegten
         
         cv2.destroyAllWindows()             # aus zwischenspeicher gelöscht
 
