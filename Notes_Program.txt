@@ -2459,10 +2459,26 @@ if img[c][0] in range(img[c-1][0]-50,img[c-1][0]+50) and img[c][1] in range(img[
 unsupported operand type(s) for -: 'list' and 'int'
 
 
+09.09
+
+czi to coords and coords use same
+therefore: useless
 
 
+11.09.
+
+need option: czi to tiles
+elif chosen_func == 'czi to tiles':
+            self.czi_to_tiles_gui()   
+all former funcs in row
 
 
+randomly drops IndexError: list index out of range in read_areas.area_fulltime_czi. img_ids_look[i]
+is stuck/verhaspelt sich?
 
 
+14.09.
+
+change name of tiles, with img_id + tilename
+to get in one folder for model training
 
