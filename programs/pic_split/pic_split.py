@@ -31,7 +31,7 @@ def create_tile(image, y_o, x_o, y_name, x_name, img_id, channel):     # Eingabe
         tile.append(tilerow)                # 640 x (640,1)-array = 640 x 640
 
     import programs.databases.database as db
-    tilename = str('tile_' + str(y_name) + '_' + str(x_name) + '.png')
+    tilename = str(str(img_id) + 'tile_' + str(y_name) + '_' + str(x_name) + '.png')
     
     db.new_tile(tilename, x_o, y_o, channel, img_id)       # needs img_id
 
@@ -203,7 +203,7 @@ def save_img(img, name, take_path, save_path, img_id, channel):
             im = Image.fromarray(full_im[0][y][x])
             # set_name(tile_id, 'tile_' + str(y) + '_' + str(x))
             
-            im.save(str(save_path) + ('/tile_' + str(y) + '_' + str(x) + '.png'))
+            im.save(str(save_path) + (f'/{img_id}_tile_' + str(y) + '_' + str(x) + '.png'))
             
 
 def split_directory(take_path, save_path, channel, czi_name):
