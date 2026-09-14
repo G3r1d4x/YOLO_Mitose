@@ -81,6 +81,7 @@ Display reference frame = Aufnahme aus eingestelltem Referenzkanal ('Reference c
 Load Coordinates = nch Auswahl Frame werden enthaltene detektierte Koordinaten geladen. Auswählbar für Funktionen in denen benötigt wird
 
 Save Database: Momentane imgs/Coordinates werden als .sql Datei in data/databases gespeichert
+	Name besteht aus erstem czi, Datum und Uhrzeit
 Load Database: Ebenjene .sql Datei mit Daten wird importiert. Koordinaten wieder nutzbar. 
 
 Reset Databases (rot) = zum Entfernen der temporären Datenbank aus dem Zwischenspeicher, benötigt für Auswahl von Bildern und Koordinaten. Nach Pressen eines der beiden Knöpfe wird darunter 1 angezeigt. wenn beide '1' zeigen wird der Speicher gelöscht. Durch erneutes Drücken wird die darunter liegende 1 wieder zu 0.
