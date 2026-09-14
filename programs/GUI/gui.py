@@ -58,7 +58,7 @@ class text_console(qcore.QObject):
 
 base = ['', 'Full function', 'Single czi', 'Look at images']
 
-read_funcs = ['czi to timeseries', 'czi to coords', 'read_czi', 'save_czi', 'rgb_split', 'pic_split', 'coords'] 
+read_funcs = ['czi to timeseries', 'czi to coords', 'czi to tiles', 'read_czi', 'save_czi', 'rgb_split', 'pic_split', 'coords'] 
 
 look_funcs = ['single area', 'areas of image', 'areas of czi', 'timeseries point', 'timeseries images', 'timeseries czi']   # , 'points by type'
 
@@ -373,7 +373,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         self.choose_read_channel.setText('2')
         self.choose_look_channel.setText('1')
-        self.display_labels.addItem('all')
+        self.display_labels.addItem('mitosis')
+        self.display_labels.addItem('apoptosis')
         self.modelname_display.setText('model61.pt')
         self.curr_confi.setValue(51)
         self.curr_radius.setValue(3)
@@ -982,14 +983,14 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 #%%
 
     def czi_read_gui(self):
-        print('now reading \n', self.curr_czi)
+        print('now reading\n', self.curr_czi)
         czi_name_here = str(self.curr_czi)
         czi_read.czi_read(czi_name_here, data_path)
         print('reading done')
         return
         
     def czi_save_gui(self):
-        print('now reading \n', self.curr_czi)
+        print('now reading\n', self.curr_czi)
         czi_name_here = str(self.curr_czi)
         czi_path = data_path/'czi_data'/str(czi_name_here)
         czi_here = asczi.CziFile(str(czi_path))
@@ -1036,6 +1037,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         pic_split.split_directory_by_czi(take_path, save_path, channel, czi_name_here)
         print('splitting done')
         return
+    
+    def czi_to_tiles_gui(self):
+        self.czi_save_gui()
+        self.rgb_split_gui()
+        self.pic_split_gui()
 
     def coords_of_czi_gui(self):
         czi_name = self.curr_czi
@@ -1221,6 +1227,9 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         elif chosen_func == 'czi to coords':
             self.coords_of_czi_gui()
             
+        elif chosen_func == 'czi to tiles':
+            self.czi_to_tiles_gui()   
+            
         elif chosen_func == 'read_czi':
             self.czi_read_gui()
             
@@ -1228,15 +1237,15 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.czi_save_gui()
         
         elif chosen_func == 'rgb_split':
-            print('now rgb-splitting \n', self.curr_czi)
+            print('now rgb-splitting\n', self.curr_czi)
             self.rgb_split_gui()
                 
         elif chosen_func == 'pic_split':
-            print('now pic-splitting \n', self.curr_czi)
+            print('now pic-splitting\n', self.curr_czi)
             self.pic_split_gui()
    
         elif chosen_func == 'coords':
-            print('now searching points \n', self.curr_czi)
+            print('now searching points\n', self.curr_czi)
             self.coords_of_czi_gui()
 
         elif chosen_func == 'areas of czi':
