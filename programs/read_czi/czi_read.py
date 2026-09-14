@@ -67,7 +67,7 @@ def czi_read(czi_name, data_path):
         while True:
             for t in range(time_here):
                 try:
-                    print('t : ', t+1)
+                    # print('t : ', t+1)
                     img_name = ('pic_'+str(int(t+1)).zfill(4))
                     db.new_img(img_name, channel, t, czi_name, czi_id)
                     img_here = tuple([czi_name, channel, img_name])
@@ -88,7 +88,7 @@ def czisave_gui(czi_name, data_path):
                 os.mkdir(save_path)
             except FileExistsError:
                 print(str(czi_name) + ' is saved')
-                break
+                
                 
             czi_here = asczi.CziFile(str(czi_path))
             num_channels = czi_here.get_dims_shape()[0]['C'][1]
@@ -122,6 +122,7 @@ def czisave_gui(czi_name, data_path):
                         print('saved ', img_name)
                     break
                 print('saved channel', channel)
+            break
         break
     return
 
