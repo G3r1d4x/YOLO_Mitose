@@ -89,7 +89,9 @@ def rgbsplitsave(von, hin):
         
         cv2.imwrite((hin) / ('rgb_' + namelistshort[i-2]) , imback1)    # (name, file) i-2 für name der ersten zusammengelegten
         
-        cv2.destroyAllWindows()             # aus zwischenspeicher gelöscht
+        print(f'saved rgb_{namelistshort[i-2]}')
+        
+        # cv2.destroyAllWindows()             # aus zwischenspeicher gelöscht
 
         image1 = image2
         image2 = image3
