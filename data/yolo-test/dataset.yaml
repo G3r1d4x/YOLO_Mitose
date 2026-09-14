@@ -1,0 +1,7 @@
+path: /home/czi_ukj/Schreibtisch/YOLO_Mitosis/saves/yolo-test/dataset
+train: images/train
+val: images/val
+  
+names:
+  0: apoptosis
+  1: mitosis
