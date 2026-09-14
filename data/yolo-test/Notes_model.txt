@@ -1,0 +1,266 @@
+train own model
+
+03.09.
+
+basicc model torch
+torch.save(x, "model.pt")
+torch.load("model.pt")
+
+
+04.09.
+try to get label-studio like laptop
+otherwise work weekend on laptop
+
+downgraded python to 3.13 for label-studio
+sudo add-apt-repository ppa:deadsnakes/ppa && sudo apt update && sudo apt install python3.13 python3.13-venv
+
+problem: is ubuntu 26.04
+
+~/label-studio-project$ label-studio
+
+label-studio -> online
+s9horegl@stud.eah-jena.de
+AkHL4b3l
+
+
+07.09.
+
+problem in czisave
+no break
+
+ while True:        
+        czi_path = data_path/'czi_data'/str(czi_name)
+        save_path = data_path/'small_data/pics_data'/czi_name
+        
+        while True:
+            try:
+                os.mkdir(save_path)
+            except FileExistsError:
+                print(str(czi_name) + ' is saved')
+                break
+                break
+
+no except
+
+
+
+
+häufig vorkommendes Aussehen der Aufnahmen, eine Basis zum Vergleich?
+die meisten der Zeitserien (Bsp. 240828) haben die Kerne (= hier Mitosen/apoptosen suchen) im channel-2 (Optik siehe snip: Kerne immer schon ab frame-1 zu sehen, leaks werden über die Zeit mehr ... und sehen nicht aus wie kleine Bohnen)
+die 20x Aufnahmen habe 3 channels, hier ist das Kernsignal channel-3, die leaks channel-2 (260901).
+Dazu: beide Arten der Aufnahme sind möglich; für die 10x-Objektiv Zeitserien gibt es aktuell (deutlich) mehr movies, 20x könnte aber Vorteile hinsichtlich der Strukturauflösung - und damit Erkennung haben.
+
+Das bis dato verwendete Modell wurde auf einer Zeitserie wie 240828 trainiert (241009 siehe unten) - dabei ist das Signal bzw. die Signalverteilung aber nie komplett vergleichbar zwischen Aussaaten der Zellen, Versuchstagen u.s.w.; eine gewisse Robustheit der Detektion muss also her.
+Ursprünglich waren diese Zeitserien annotiert worden, davon die 2x2 down sampled Variante (upload-TRTS-4-YOLO, Anhang). Diese müssten ja noch verfügbar sein.
+
+
+in 2408
+channel 2
+
+
+09.09.
+
+label-studio
+label interface load
+object detection with bounding boxes
+
+how to label
+- click on name of label
+- draw region
+
+how .pt ?
+
+
+10.09.
+
+import json
+import torch
+
+# Load JSON data
+with open('data.json', 'r') as f:
+    json_data = json.load(f)
+
+# Convert data to a PyTorch tensor (or a dictionary of tensors)
+tensor_data = torch.tensor(json_data['values'])
+
+# Save to a .pt file
+torch.save(tensor_data, 'model_data.pt')
+
+
+
+
+saves = path/'saves'
+json_path = str(saves) + '/project-2-at-2026-09-09-15-33-aadac477.json'
+
+with open(json_path, 'r') as f:
+    json_data = json.load(f)
+
+
+tensor_data = torch.tensor(json_data['values'])
+TypeError: list indices must be integers or slices, not str
+
+json_data = list of all labeled imgs
+gives data of each tile
+	labeled things in tile
+
+
+{'original_width': 640,
+'original_height': 640,
+'image_rotation': 0,
+'value': {'x': 82.05461638491548,
+'y': 62.158647594278285,
+'width': 3.1209362808842656,
+'height': 3.771131339401826,
+
+value is % of original width/height
+
+single things:
+
+json_data[img_nr]['annotations'][0]['result'][labeled_nr]
+
+json_data[42]['annotations'][0]['result'][2]['value']['x']
+
+json_data[42]['annotations'][0]['result'][2]['value']['x'] + json_data[42]['annotations'][0]['result'][2]['value']['width']
+
+
+10.09.
+
+yolo
+object detection
+https://encord.com/blog/yolo-object-detection-guide/
+https://agneya.medium.com/how-to-build-an-object-detector-with-yolo-41f249eece4e
+https://github.com/roboflow/notebooks/blob/main/notebooks/train-yolov8-object-detection-on-custom-dataset.ipynb
+https://blog.roboflow.com/how-to-train-yolov8-on-a-custom-dataset/
+
+
+import os, shutil, random
+
+random.seed(0)
+label_files = [f for f in os.listdir('labels') if f.endswith('.txt')]
+random.shuffle(label_files)
+split = int(len(label_files) * 0.8)
+train, val = label_files[:split], label_files[split:]
+
+img_dir = str(yolo_path/'images')
+
+def place(files, subset):
+    for lf in files:
+        stem = lf.rsplit('.', 1)[0]
+        for ext in ['.png', '.jpg', '.jpeg']:
+            img = os.path.join(img_dir, stem + ext)
+            if os.path.exists(img):
+                shutil.copy(img, f'dataset/images/{subset}/{stem}{ext}')
+                shutil.copy(f'labels/{lf}', f'dataset/labels/{subset}/{lf}')
+                break
+
+place(train, 'train')
+place(val, 'val')
+
+
+dataset.yaml
+path: /home/czi_ukj/Schreibtisch/YOLO_Mitosis/saves/yolo-test/dataset
+train: images/train
+val: images/val
+  
+names:
+  0: mitosis
+  1: apoptosis
+
+
+train = top 50 files
+
+yolo detect train data=dataset.yaml model=yolo11n.pt epochs=100 imgsz=
+SyntaxError: invalid syntax
+
+idk still need train in /home/czi_ukj/Schreibtisch/YOLO_Mitosis/saves/yolo-test/dataset
+
+
+11.09.
+
+imgs and txts in val missing
+took last 5 of every czi
+
+next step: more train for real training
+multiple formats to get 
+
+
+full input
+
+directory structure
+classes.txt (all classes in order)
+dataset.yaml
+/dataset
+    /images
+        /train
+        /val
+    /labels (txt got from label-studio)
+        /train
+        /val
+
+
+file dataset.yaml
+path: /home/czi_ukj/Schreibtisch/YOLO_Mitosis/saves/yolo-test/dataset
+train: images/train
+val: images/val
+  
+names:
+  0: apoptosis
+  1: mitosis
+
+spyder console
+random.seed(0)
+label_files = [f for f in os.listdir('labels') if f.endswith('.txt')]
+random.shuffle(label_files)
+split = int(len(label_files) * 0.8)
+train, val = label_files[:split], label_files[split:]
+
+img_dir = str(yolo_path/'images')
+
+def place(files, subset):
+    for lf in files:
+        stem = lf.rsplit('.', 1)[0]
+        for ext in ['.png', '.jpg', '.jpeg']:
+            img = os.path.join(img_dir, stem + ext)
+            if os.path.exists(img):
+                shutil.copy(img, f'dataset/images/{subset}/{stem}{ext}')
+                shutil.copy(f'labels/{lf}', f'dataset/labels/{subset}/{lf}')
+                break
+
+place(train, 'train')
+place(val, 'val')
+
+cd /home/czi_ukj/Schreibtisch/YOLO_Mitosis/saves/yolo-test
+model = YOLO("yolo11n.pt")
+model.train(data="dataset.yaml", epochs=100, imgsz=640, device="cpu")
+
+
+
+
+difference czi-types for models
+
+2408_C2 : channel 2 : light/white cells
+	same forms, diff colour
+
+2609-TRTS : channel 3 (but looks like ch 1)
+
+
+B2/3 : Standard. channel 2 white on black
+
+
+14.09.
+
+upload all (70%)
+69 - 48
+97 - 65
+158 - 100
+
+change name of tiles, with img_id + tilename
+to get in one folder for model training
+
+first ~30% all frames, check all tiles
+rest every 2nd frame
+
+curr state: 
+240808 c2, frame 56
+
+
