@@ -1206,6 +1206,14 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         class_labels = self.class_labels
         radius = self.curr_radius.value()
         timespan = self.curr_timespan.value()
+        # a for with all names
+        # czi_name_path = data_path/'czi_data/'
+        # czi_names = os.listdir(czi_name_path)
+        # for name in czi_names:
+            # self.curr_czi = name
+            # self.czi_save_gui()
+            # self.rgb_split_gui()
+            # self.pic_split_gui()
  
         main.mult_czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan)
         return
