@@ -251,7 +251,7 @@ def split_directory_by_czi(take_path, save_path, channel, czi_name):
         except FileExistsError: 
             break
         
-    for pic in listed_pics:
+    for pic in listed_pics[:-2]:
         pic = pic[0]
         single_pic_name = str(pic)
         rgb_name = f'rgb_{single_pic_name}.png'
