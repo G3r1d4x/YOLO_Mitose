@@ -32,7 +32,7 @@ def channel_img(czi_name, data_path):
     display_images = []
     for img in channel_images:
         img_small = half_size(img)
-        img_channel = Image.fromarray(img_small*100) 
+        img_channel = Image.fromarray(img_small*50) 
         # img_channel.show() # title = (str('channel ' + str(channel_images.index(img)))))
         display_images.append(img_channel)
     return(display_images, num_channels)
@@ -111,7 +111,7 @@ def czisave_gui(czi_name, data_path):
                         print(str(channel_name) + ' is saved')
                     
                     for t in range(time):
-                        img = Image.fromarray(channel_imgarr_all[t]*100)
+                        img = Image.fromarray(channel_imgarr_all[t]*50)
                         img_name = ('frame_'+str(int(t+1)).zfill(4))
                         save_name = ('/' + img_name + '.png')
                         img.save(str(channel_path) +  save_name)
@@ -164,7 +164,7 @@ def czisave(czi_name, data_path):
                             break
                     
                     for t in range(time):
-                        img = Image.fromarray(channel_imgarr_all[t]*100)
+                        img = Image.fromarray(channel_imgarr_all[t]*500)
                         img_name = ('pic_'+str(int(t+1)).zfill(4))
                         save_name = ('/' + img_name + '.png')
                         img.save(str(channel_path) +  save_name)
