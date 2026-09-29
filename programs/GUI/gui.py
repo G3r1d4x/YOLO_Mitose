@@ -232,6 +232,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
         self.new_label = qwid.QLineEdit()
         self.new_label.returnPressed.connect(self.append_label)
+        # self.new_label.returnPressed.connect(self.load_labels)
 
         self.display_labels = qwid.QListWidget()
         self.display_labels.setFixedHeight(56)
