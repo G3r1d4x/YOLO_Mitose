@@ -22,7 +22,6 @@ while True:
             host = db_host,
             user = db_user,
             database = db_name,
-            password = 'wordpass',
             autocommit=False,
             connection_timeout=10,
             use_pure=True)
