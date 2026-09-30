@@ -1,6 +1,9 @@
 import numpy as np
 import math
 import programs.databases.database as db
+import os
+import shutil
+from ultralytics import YOLO
 
 #%% funcs
 
@@ -23,21 +26,63 @@ def give_coords(in_tile, need_conf, class_labels, img_id, coords_start, czi_name
                    coords_box.append(int(mw))
                    mh = y2 - h/2 + y0
                    coords_box.append(int(mh))
-                   coords_all.append(np.array(coords_box))     # array for later + tile_start
-    
-                   db.new_point(img_id, coords_box, str(label), czi_name, modelname, conf)
-     
-                        
+                   coords_all.append([img_id, coords_box, str(label), czi_name, modelname, conf])     # array for later + tile_start
+
     return coords_all
           
 
-# def coords_tile():
+def place(files, subset, img_path):
+    for lf in files:
+        stem = lf.rsplit('.', 1)[0]
+        for ext in ['.png', '.jpg', '.jpeg']:
+            img = os.path.join(img_path, stem + ext)
+            if os.path.exists(img):
+                shutil.copy(img, f'images/{subset}/{stem}{ext}')
+                shutil.copy(f'labels/{lf}', f'labels/{subset}/{lf}')
+                break
 
 
-# def coords_img():
-    # for:
-        # coords_tile()
+def to_train(label_path, t):
+	new_t = t[10:]
+	os.rename((label_path +'train/' + t), (label_path +'train/' + new_t))
+	return(new_t)
 
+def to_val(label_path, v):
+	new_v = v[10:]
+	os.rename((label_path +'val/' + v), (label_path +'val/' + new_v))
+	return(new_v)
+
+def create_model(data_path, epochs):
+    
+    yolo_path = str(data_path/'yolo_models/yolo_train/dataset')
+    label_path = yolo_path + '/labels'
+    img_path = yolo_path + '/images'
+
+    train_long = os.listdir((label_path + '/train'))
+    val_long = os.listdir((label_path + '/val'))
+    train = []
+    val = []
+    
+    for t in train_long:
+        if '__' in t:
+            new_t = to_train(label_path, t)
+            train.append(new_t)
+        else:
+            train.append(t)
+    for v in val_long:
+        if '__' in v:
+            new_v = to_val(label_path, v)
+            val.append(new_v)
+        else:
+            val.append(v)
+    
+    place(train, 'train', img_path)
+    place(val, 'val', img_path)
+    
+    model = YOLO(yolo_path + '/yolo11n.pt')
+    model.train(data = (yolo_path +'/dataset.yaml'), epochs=epochs, imgsz=640, device='gpu')
+    
+    return model
 
 
 def img_coords_list(splitted_img_list, tile_basics, model, modelname, need_conf, class_labels, czi_name):  # splitted_img_list == czi_tile_list
@@ -50,7 +95,7 @@ def img_coords_list(splitted_img_list, tile_basics, model, modelname, need_conf,
         t = 0
         for l in range(len(curr_img)):
             for c in range(len(curr_img[0])):
-                print('img', i+1, 'tile', l+1, c+1)
+                # print('img', i+1, 'tile', l+1, c+1)
                 curr_tile = curr_img[l][c]     # needs to get tile
                 
                 curr_name = tile_basics[t][0]
