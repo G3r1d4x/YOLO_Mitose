@@ -133,6 +133,8 @@ def timespan_area_both(coord, img_list_read, img_list_look, czi_name, read_chann
         timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channel_name, read_channel, date)
         
 
+
+
 def timespan_image(coords_in_img, timepoint, img_list, radius, timespan, class_labels, channel_name, read_channel, czi_name, date):
     
     csv_name_base = str(data_path/('timeseries_' + czi_name[:-4] + '_'))
@@ -306,7 +308,7 @@ def area_fulltime_img(img_list, radius, img_id, czi_name, read_channel, channel_
 def area_fulltime_czi(img_list_look, radius, img_ids_look, czi_name, read_channel, channel_name):
     all_timeseries = []
     coords_by_img = db.coords_by_image(czi_name, read_channel)
-    for i in range(len(coords_by_img)):
+    for i in range(int(len(coords_by_img)/2)):
         img_id = img_ids_look[i]
         coordis = coords_by_img[i]
         for c in coordis:
