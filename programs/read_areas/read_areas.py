@@ -14,10 +14,10 @@ def read_area(coordis, radius, img):     # coords = [x, y] ; use img as variable
     y , x = np.ogrid[-radius:radius, -radius:radius]    # circle mask to overlay
     mask = x**2 + y**2 <= radius**2
     cx, cy = int(coordis[0]), int(coordis[1])
-    cymin = cy-radius
-    cymax = cy+radius
-    cxmin = cx-radius
-    cxmax = cx+radius    
+    cymin = int(cy-radius)
+    cymax = int(cy+radius)
+    cxmin = int(cx-radius)
+    cxmax = int(cx+radius)    
         
     while True:
         try:
@@ -305,15 +305,15 @@ def area_fulltime_img(img_list, radius, img_id, czi_name, read_channel, channel_
     return(all_timeseries)
 
 
-def area_fulltime_czi(img_list_look, radius, img_ids_look, czi_name, read_channel, channel_name):
+def area_fulltime_czi(img_list, radius, img_ids, czi_name, read_channel, channel_name):
     all_timeseries = []
     coords_by_img = db.coords_by_image(czi_name, read_channel)
-    for i in range(int(len(coords_by_img)/2)):
-        img_id = img_ids_look[i]
+    for i in range(int(len(coords_by_img))):
+        img_id = img_ids[i]
         coordis = coords_by_img[i]
         for c in coordis:
             c = list(c)
-            area_in_fulltime = timeseries_of_coord(c, img_list_look, radius, img_id, czi_name, channel_name)
+            area_in_fulltime = timeseries_of_coord(c, img_list, radius, img_id, czi_name, channel_name)
             all_timeseries.append(area_in_fulltime)
     return(all_timeseries)
 
