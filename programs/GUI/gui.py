@@ -634,7 +634,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         czi_part, _ = czi_here.read_image()
         # imgarr_here = czi_part[0, 0, (timepoint-1) , (channel-1), 0, :, ]
         
-        imgarr = czi_part[0, 0, timepoint, (channel-1), 0, :, ]
+        imgarr = czi_part[0, 0, timepoint-1, (channel-1), 0, :, ]
 
         add_width = int(int(img_size)/2)
         x_min = int(coord[0]) - add_width
@@ -698,7 +698,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             except IndexError:
                 break
 
-        point_title_read, point_arr_read = self.prepare_point_rgb(coord, read_channel)
+        point_title_read, point_arr_read = self.prepare_point(coord, read_channel)
         point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
 
         self.plot_ol.clear()
@@ -1081,6 +1081,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         timespan = self.curr_timespan.value()
  
         main.czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan)
+        self.save_data()
         return        
 
     def get_area_gui(self):
@@ -1228,6 +1229,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             # self.pic_split_gui()
  
         main.mult_czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan)
+        self.save_data()
+        
         return
 
 
