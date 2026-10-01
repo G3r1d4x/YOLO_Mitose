@@ -13,9 +13,9 @@ from ultralytics import YOLO
 # import mysql.connector
 import matplotlib.pyplot as plt
 from matplotlib.widgets import Button
-
 import numpy as np
 import datetime
+import torch
 
 path = Path(__file__).resolve().parent.parent.parent
 sys.path.append(str(path))
@@ -246,7 +246,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_radius = qwid.QSpinBox()
         self.curr_timespan = qwid.QSpinBox()
         self.img_size = qwid.QSpinBox()
-        self.img_size.setMaximum(29991231)
+        self.img_size.setMaximum(2000)
 
         # input
         
@@ -387,6 +387,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         container = qwid.QWidget()
         container.setLayout(self.layoutbase) 
         self.setCentralWidget(container)
+
 
 
     # select functions
@@ -767,15 +768,16 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         imgarr_all_read = czi_part[0, 0, :, read_channel-1, 0, :, :]
         imgarr_all_look = czi_part[0, 0, :, look_channel-1, 0, :, :]
         
+        img_list_read = list(imgarr_all_read)
+        img_list_look = list(imgarr_all_look)
+        
+
         add_width = int(int(img_size)/2)
         x_min = int(coord[0]) - add_width
         x_max = int(coord[0]) + add_width
         y_min = int(coord[1]) - add_width
         y_max = int(coord[1]) + add_width
         
-        img_list_read = list(imgarr_all_read)
-        img_list_look = list(imgarr_all_look)
- 
         
         fig = plt.figure(figsize=(25, 10))    	# plotting step by step after figure() works
         self.plots = fig
@@ -804,6 +806,16 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         area_in_time_read = db.series_from_here(coord, img_id_read)
         area_in_time_look = db.series_from_here(coord, img_id_look)
         
+        area_plot_read = []
+        for a in area_in_time_read:
+            b = int(a/100)
+            area_plot_read.append(b)
+        
+        area_plot_look = []
+        for a in area_in_time_look:
+            b = int(a/100)
+            area_plot_look.append(b)        
+        
         point_title_read, point_arr_read = self.prepare_point_rgb(coord, read_channel)
         point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
 
@@ -827,10 +839,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.plot_or.imshow(point_arr_read)
         
         plt.sca(self.plot_ul)
-        read_areas.plot_series(timepoint, area_in_time_look, coord, look_channel)
+        read_areas.plot_series(timepoint, area_plot_look, coord, look_channel)
         
         plt.sca(self.plot_ur)
-        read_areas.plot_series(timepoint, area_in_time_read, coord, read_channel)
+        read_areas.plot_series(timepoint, area_plot_read, coord, read_channel)
         
         self.title_obj.set_text(czi_name + '\n frame ' + str(timepoint) + ' , ' + str(coord) + ' , ' + point_type)
         
@@ -1221,6 +1233,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
     def plot_series_gui(self):
+
         coord = self.curr_point
         self.plot_full_series(coord)
         return
