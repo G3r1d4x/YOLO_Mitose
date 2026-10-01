@@ -75,7 +75,7 @@ def create_line(image, y_o, y_name, img_id, channel):     #create_tile auf steps
         line.append(tile)
         tile_coords.append([x_o, y_o])
         
-        print('end tile [', y_name , '][', x_name, ']')     # optional
+        # print('end tile [', y_name , '][', x_name, ']')     # optional
         
         if x_max - x_o == 640:
             # print('x-Werte ', x_o, ' über : ', x_max)
@@ -111,7 +111,7 @@ def create_line_exist(image, y_o, y_name, img_id, channel):     #create_tile auf
         line.append(tile)
         tile_coords.append([x_o, y_o])
         
-        print('end tile [', y_name , '][', x_name, ']')     # optional
+        # print('end tile [', y_name , '][', x_name, ']')     # optional
         
         if x_max - x_o == 640:
             # print('x-Werte ', x_o, ' über : ', x_max)
@@ -141,8 +141,8 @@ def create_image(image, img_id, channel):    # Eingabe: Bilddatei(czi.read_image
         single_line, tile_coords = create_line(image, y_o, y_name, img_id, channel)         
         full_im.append(single_line)
         
-        print('end line [', y_name, ']')
-        print('~~~~~~~~~~~~~~~~~~~~')
+        # print('end line [', y_name, ']')
+        # print('~~~~~~~~~~~~~~~~~~~~')
         
         for coord in tile_coords:
             tile_coords_all.append(coord)
@@ -175,16 +175,16 @@ def create_image_exist(image, img_id, channel):    # Eingabe: Bilddatei(czi.read
         single_line, tile_coords = create_line_exist(image, y_o, y_name, img_id, channel)         
         full_im.append(single_line)
         
-        print('end line [', y_name, ']')
-        print('~~~~~~~~~~~~~~~~~~~~')
+        # print('end line [', y_name, ']')
+        # print('~~~~~~~~~~~~~~~~~~~~')
         
         for coord in tile_coords:
             tile_coords_all.append(coord)
         
         if y_max - y_o == 640:
             # print('x-Werte ', x_o, ' über : ', x_max)
-            print('end image ', img_id)
-            print('~~~~~~~~~~~~~~~~~~~~')
+            # print('end image ', img_id)
+            # print('~~~~~~~~~~~~~~~~~~~~')
             return(full_im, tile_coords_all)
             
             break                   #nach ende der line und zufügen zum gesamt
