@@ -98,7 +98,7 @@ def timespan_area_save(coord, img_list, radius, timepoint, timespan, czi_name, c
         times.append(t)
         try:
             area_in_t = read_area(coord, radius, img_list[t])
-            area_in_time.append(float(np.mean(list(area_in_t))))
+            area_in_time.append(float(np.mean(list(area_in_t)))/100)
         except IndexError:
             break
     print('area in channel ' , channel_name, ', frame ', timepoint, coord, ' : ' , area_in_time)  
@@ -116,7 +116,7 @@ def timespan_area(coord, img_list, radius, timepoint, timespan, czi_name, channe
         times.append(t)
         try:
             area_in_t = read_area(coord, radius, img_list[t])
-            area_in_time.append(float(np.mean(list(area_in_t))))
+            area_in_time.append(float(np.mean(list(area_in_t)))/100)
         except IndexError:
             break
     print('area in channel ' , channel_name, ', frame ', timepoint, coord, ' : ' , area_in_time)  
@@ -288,7 +288,8 @@ def timeseries_of_coord(coord, img_list, radius, img_id, czi_name, channel_name)
     for t in range(len(img_list)):
         area_in_time = read_area(new_c, radius, img_list[t])
         area_to_add = np.mean(area_in_time)
-        area_in_fulltime.append(float(area_to_add))
+        area_down = area_to_add/100
+        area_in_fulltime.append(float(area_down))
     area_in_full_json = json.dumps(area_in_fulltime)
     db.new_timeseries(img_id, new_c, area_in_full_json, czi_name, channel_name)
     return(area_in_fulltime)
