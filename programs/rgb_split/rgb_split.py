@@ -11,8 +11,8 @@ def rgb_split(img_list):        # img_list = array of arrays
     im2 = img_list[1]
     im2 = (im2/65535 * 255).astype(np.uint8)
     
-    image1 = cv2.cvtColor(im1, cv2.COLOR_GRAY2RGB)
-    image2 = cv2.cvtColor(im2, cv2.COLOR_GRAY2RGB)
+    image1 = cv2.cvtColor(im1, cv2.COLOR_GRAY2BGR)
+    image2 = cv2.cvtColor(im2, cv2.COLOR_GRAY2BGR)
     
     (b1, g1, r1) = cv2.split(image1)
     (b2, g2, r2) = cv2.split(image2)
@@ -21,7 +21,7 @@ def rgb_split(img_list):        # img_list = array of arrays
         
         im3 = np.array(img_list[i])
         im3 = (im3/65535 * 255).astype(np.uint8)
-        image3 = cv2.cvtColor(im3, cv2.COLOR_GRAY2RGB)
+        image3 = cv2.cvtColor(im3, cv2.COLOR_GRAY2BGR)
         (b3, g3, r3) = cv2.split(image3)
 
         imback = cv2.merge([b3,g2,r1])     # überlagertes bild
@@ -44,9 +44,9 @@ def rgb_split_solo(img_list, timepoint):        # timepoint as 1 = [0]
     im2 = img_list[timepoint]
     im3 = img_list[timepoint+1]
  
-    image1 = cv2.cvtColor(im1, cv2.COLOR_GRAY2RGB)
-    image2 = cv2.cvtColor(im2, cv2.COLOR_GRAY2RGB)
-    image3 = cv2.cvtColor(im3, cv2.COLOR_GRAY2RGB)
+    image1 = cv2.cvtColor(im1, cv2.COLOR_GRAY2BGR)
+    image2 = cv2.cvtColor(im2, cv2.COLOR_GRAY2BGR)
+    image3 = cv2.cvtColor(im3, cv2.COLOR_GRAY2BGR)
 
     (b1, g1, r1) = cv2.split(image1)
     (b2, g2, r2) = cv2.split(image2)
