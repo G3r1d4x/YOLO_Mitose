@@ -77,12 +77,12 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_img_id_look = None
         self.curr_tile = None
         self.tile_name_list = None
-        self.curr_coords = None
+        # self.curr_coords = None
         self.curr_point = None
         self.curr_confi = 51
-        self.radius_now = 2
-        self.timespan_now = 7
-        self.filename = None
+        # self.radius_now = 2
+        # self.timespan_now = 7
+        # self.filename = None
         self.class_labels = ['mitosis', 'apoptosis']
         self.modelname = 'model61.pt'
         self.img_size = None
@@ -634,7 +634,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         czi_part, _ = czi_here.read_image()
         # imgarr_here = czi_part[0, 0, (timepoint-1) , (channel-1), 0, :, ]
         
-        imgarr = czi_part[0, 0, timepoint, (channel-1), 0, :, ]
+        imgarr = czi_part[0, 0, timepoint-1, (channel-1), 0, :, ]
 
         add_width = int(int(img_size)/2)
         x_min = int(coord[0]) - add_width
@@ -699,7 +699,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
                 break
 
         point_title_read, point_arr_read = self.prepare_point_rgb(coord, read_channel)
-        point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
+        point_title_look, point_arr_look = self.prepare_point_rgb(coord, look_channel)
 
         self.plot_ol.clear()
         self.plot_or.clear()
@@ -734,15 +734,15 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
     
     def prev_timepoint(self, timediff, coord, read_channel, look_channel, radius, img_list_read, img_list_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date):
         self.timepoint -= 1
-        if self.timepoint == 0:
-            self.timepoint = len(img_list_read) -4 
+        if self.timepoint == -1:
+            self.timepoint = len(img_list_read)
         self.show_timepoint(timediff, coord, read_channel, look_channel, radius, img_list_read, img_list_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date)
 
 
     def next_timepoint(self, timediff, coord, read_channel, look_channel, radius, img_list_read, img_list_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date):
         self.timepoint += 1
-        if self.timepoint == len(img_list_read) -3:
-            self.timepoint = 1
+        if self.timepoint == len(img_list_read) -1 :    
+            self.timepoint = 0
         self.show_timepoint(timediff, coord, read_channel, look_channel, radius, img_list_read, img_list_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date)
 
     
@@ -806,18 +806,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         area_in_time_read = db.series_from_here(coord, img_id_read)
         area_in_time_look = db.series_from_here(coord, img_id_look)
         
-        area_plot_read = []
-        for a in area_in_time_read:
-            b = int(a/100)
-            area_plot_read.append(b)
-        
-        area_plot_look = []
-        for a in area_in_time_look:
-            b = int(a/100)
-            area_plot_look.append(b)        
-        
         point_title_read, point_arr_read = self.prepare_point_rgb(coord, read_channel)
-        point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
+        point_title_look, point_arr_look = self.prepare_point_rgb(coord, look_channel)
 
         self.plot_ol.clear()
         self.plot_or.clear()
@@ -839,10 +829,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.plot_or.imshow(point_arr_read)
         
         plt.sca(self.plot_ul)
-        read_areas.plot_series(timepoint, area_plot_look, coord, look_channel)
+        read_areas.plot_series(timepoint, area_in_time_look, coord, look_channel)
         
         plt.sca(self.plot_ur)
-        read_areas.plot_series(timepoint, area_plot_read, coord, read_channel)
+        read_areas.plot_series(timepoint, area_in_time_read, coord, read_channel)
         
         self.title_obj.set_text(czi_name + '\n frame ' + str(timepoint) + ' , ' + str(coord) + ' , ' + point_type)
         
@@ -890,7 +880,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         y_max = int(coord[1]) + add_width
         
         point_title_read, point_arr_read = self.prepare_point_rgb(coord, read_channel)
-        point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
+        point_title_look, point_arr_look = self.prepare_point_rgb(coord, look_channel)
         
         fig = plt.figure(figsize=(25, 10))    	# plotting step by step after figure() works
         self.plots = fig
@@ -921,24 +911,24 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.load_labels()
 
 
-    def store_correct(self, correct_in):
-        self.correct_here = correct_in
+    # def store_correct(self, correct_in):
+    #     self.correct_here = correct_in
 
-    def input_correct(self):
-        self.correct_now = int(self.curr_confi.text())
+    # def input_correct(self):
+    #     self.correct_now = int(self.curr_confi.text())
         
 
-    def store_radius(self, radius_in):
-        self.radius_here = radius_in
+    # def store_radius(self, radius_in):
+    #     self.radius_here = radius_in
 
-    def input_radius(self):
-        self.radius_now = int(self.curr_radius.text())
+    # def input_radius(self):
+    #     self.radius_now = int(self.curr_radius.text())
         
-    def store_timespan(self, timespan_in):
-        self.timespan_here = timespan_in
+    # def store_timespan(self, timespan_in):
+    #     self.timespan_here = timespan_in
 
-    def input_timespan(self):
-        self.timespan_now = int(self.curr_timespan.text())
+    # def input_timespan(self):
+    #     self.timespan_now = int(self.curr_timespan.text())
     
     def load_labels(self):
         self.class_labels = []
@@ -1081,6 +1071,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         timespan = self.curr_timespan.value()
  
         main.czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan)
+        self.save_data()
         return        
 
     def get_area_gui(self):
@@ -1228,6 +1219,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             # self.pic_split_gui()
  
         main.mult_czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan)
+        self.save_data()
+        
         return
 
 
