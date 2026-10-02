@@ -37,7 +37,7 @@ czi_name = 'B2+CTRL_d2x2-FAv-Spy650.czi'
 read_channel = 2
 look_channel = 1
 confi = 51
-modelname = 'model61.pt'
+modelname = 'yolo_best_1.pt'
 train_name = 'yolo_models/' + modelname
 train_path = data_path/train_name
 model = YOLO(train_path)
@@ -816,7 +816,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     for coordlist in coords_by_img:
         for c in coordlist:
             try:
-                db.new_point(c[0], c[1], c[2], c[3], c[4], c[5])
+                db.new_point(c[0]-1, c[1], c[2], c[3], c[4], c[5])
                 coords_of_all.append(c)
             except mysql.connector.errors.IntegrityError:
                 print('already saved img ', i)
