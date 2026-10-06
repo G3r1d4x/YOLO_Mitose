@@ -84,7 +84,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         # self.timespan_now = 7
         # self.filename = None
         self.class_labels = ['mitosis', 'apoptosis']
-        self.modelname = 'model61.pt'
+        self.modelname = 'yolo_cuda_100.pt'
         self.img_size = None
         self.curr_date = datetime.datetime.today().strftime('%Y%m%d')
         
@@ -376,7 +376,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.choose_look_channel.setText('1')
         self.display_labels.addItem('mitosis')
         self.display_labels.addItem('apoptosis')
-        self.modelname_display.setText('model61.pt')
+        self.modelname_display.setText('yolo_cuda_100.pt')
         self.curr_confi.setValue(51)
         self.curr_radius.setValue(3)
         self.curr_timespan.setValue(7)
