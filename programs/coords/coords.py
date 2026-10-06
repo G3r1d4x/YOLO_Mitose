@@ -81,7 +81,7 @@ def create_model(data_path, epochs):
     place(val, 'val', img_path)
     
     model = YOLO(yolo_path + '/yolo11n.pt')
-    model.train(data = (yolo_path +'/dataset.yaml'), epochs=epochs, imgsz=640, device='cpu', project=yolo_path[:-8] + '_runs')
+    model.train(data = (yolo_path +'/dataset.yaml'), epochs=epochs, imgsz=640, device='cuda', project=yolo_path[:-8] + '_runs')
     
     return model
 
@@ -96,7 +96,7 @@ def img_coords_list(splitted_img_list, tile_basics, model, modelname, need_conf,
         t = 0
         for l in range(len(curr_img)):
             for c in range(len(curr_img[0])):
-                # print('img', i+1, 'tile', l+1, c+1)
+                print('img', i+1, 'tile', l+1, c+1)
                 curr_tile = curr_img[l][c]     # needs to get tile
                 
                 curr_name = tile_basics[t][0]
