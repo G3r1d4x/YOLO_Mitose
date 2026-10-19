@@ -83,8 +83,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         # self.radius_now = 2
         # self.timespan_now = 7
         # self.filename = None
-        self.class_labels = ['mitosis', 'apoptosis']
-        self.modelname = 'yolo_cuda_100.pt'
+        self.class_labels = ['apoptosis', 'mitosis']
+        self.modelname = 'yolo_larger_111.pt'
         self.img_size = None
         self.curr_date = datetime.datetime.today().strftime('%Y%m%d')
         
@@ -374,8 +374,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         self.choose_read_channel.setText('2')
         self.choose_look_channel.setText('1')
-        self.display_labels.addItem('mitosis')
         self.display_labels.addItem('apoptosis')
+        self.display_labels.addItem('mitosis')
         self.modelname_display.setText('yolo_cuda_100.pt')
         self.curr_confi.setValue(51)
         self.curr_radius.setValue(3)
@@ -405,17 +405,17 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             
         elif chosen_func == 'Single czi':
             self.browse_czi()
-            self.channel_choice()
+            self.set_channels()
             self.sub_func_list.addItems(read_funcs)
 
         elif chosen_func == 'Look at images':
             self.browse_czi()
-            self.channel_choice()
+            self.set_channels()
             self.sub_func_list.addItems(look_funcs)
             
         elif chosen_func == 'Full function':
             self.browse_czi()
-            self.channel_choice()
+            self.set_channels()
             self.sub_func_list.addItem('Full function')
             
             
@@ -434,7 +434,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
     def load_imgs(self):
         self.img_name_list = []
-        img_list = db.img_names_by_czi(self.curr_czi)
+        img_list = db.img_names_by_czi(self.curr_czi, self.choose_read_channel.text())
         for row in img_list:
             self.img_name_list.append(row[0])
         self.func_img_list.clear()
@@ -595,9 +595,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_look_channel = None
         self.curr_read_channel = self.choose_read_channel.text()
         self.curr_look_channel = self.choose_look_channel.text()
-        
-    def channel_choice(self):
-        self.set_channels()
     
     def show_img(self):
         self.set_channels()
@@ -682,6 +679,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
     def show_timepoint(self, timediff, coord, read_channel, look_channel, radius, img_list_read, img_list_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date):
+        self.set_channels()
         times = []
         timepoint = self.timepoint
         area_in_time_read = []
@@ -801,7 +799,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         
     def show_timeseries(self, coord, read_channel, look_channel, radius, img_id_read, img_id_look, czi_name, point_type, img_size, x_min, x_max, y_min, y_max, date):
-
+        self.set_channels()
         timepoint = self.timepoint
         area_in_time_read = db.series_from_here(coord, img_id_read)
         area_in_time_look = db.series_from_here(coord, img_id_look)
@@ -1096,10 +1094,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
     # read area 
 
     def timespan_area_gui(self):
+        self.set_channels()
         coord = self.curr_point
-        self.get_img_id_look()
-        img_id_look = self.curr_img_id_look
-        self.timepoint = db.get_img_time(img_id_look)
+        img_id_read = self.get_img_id_read()
+        # img_id_read = self.curr_img_id_read
+        self.timepoint = db.get_img_time(img_id_read)
         self.plot_full_coord(coord)
         
         return
@@ -1172,6 +1171,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
     def fulltime_area_gui(self):
+        self.set_channels()
         self.get_img_id_look()
         coord = self.curr_point
         img_id = self.curr_img_id_look
@@ -1226,13 +1226,14 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
     def plot_series_gui(self):
-
+        
         coord = self.curr_point
         self.plot_full_series(coord)
         return
 
 
     def start_chosen(self):
+        self.set_channels()
         chosen_func = self.sub_func_list.currentText()
         if chosen_func == 'czi to timeseries':
             self.czi_to_series_gui()
