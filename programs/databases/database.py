@@ -255,7 +255,7 @@ def new_img(img_name, channel, timepoint, czi_name, czi_id):
     CREATE TABLE IF NOT EXISTS images (
         img_id INT AUTO_INCREMENT PRIMARY KEY,
         img_name VARCHAR(255),
-        timepoint FLOAT,
+        timepoint INT,
         czi_id INT,
         czi_name VARCHAR(255),
         channel INT,
@@ -468,13 +468,13 @@ def coords_by_image(czi_name, read_channel):
     return coords_by_ids
     
 
-def img_names_by_czi(czi_name):
+def img_names_by_czi(czi_name, read_channel):
     query = """
         SELECT img_name
         FROM images i
-        WHERE czi_name = %s AND channel = 1;
+        WHERE czi_name = %s AND channel = %s;
     """
-    cur.execute(query, (czi_name,))
+    cur.execute(query, (czi_name, read_channel))
     rows = list(cur.fetchall())         # list of tupels
     rows.sort()                     # sorts by x
     conn.commit()
