@@ -1,6 +1,5 @@
 import numpy as np
 import math
-import programs.databases.database as db
 import os
 import shutil
 from ultralytics import YOLO
@@ -96,14 +95,15 @@ def img_coords_list(splitted_img_list, tile_basics, model, modelname, need_conf,
         t = 0
         for l in range(len(curr_img)):
             for c in range(len(curr_img[0])):
+                print('\n')
                 print('img', i+1, 'tile', l+1, c+1)
                 curr_tile = curr_img[l][c]     # needs to get tile
                 
                 curr_name = tile_basics[t][0]
                 coords_start = np.array(tile_basics[t][1])      # arrays to eays + with coords
                 
-                model.to('cpu')
-                in_tile = model(curr_tile, device = 'cpu')
+                model.to('cuda')
+                in_tile = model(curr_tile, device = 'cuda')
 
                 tile_coords = give_coords(in_tile, need_conf, class_labels, img_id, coords_start, czi_name, modelname)
 
