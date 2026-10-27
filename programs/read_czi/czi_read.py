@@ -1,5 +1,3 @@
-# changes only in branch 01_czi_read
-
 import aicspylibczi as asczi
 import matplotlib.pyplot as plt
 import os
@@ -78,7 +76,8 @@ def czi_read(czi_name, data_path):
             break
         break
 
-def czisave_gui(czi_name, data_path):
+def czisave_gui(czi_name, data_path, read_channel):
+    channel = int(read_channel)-1
     while True:        
         czi_path = data_path/'czi_data'/str(czi_name)
         save_path = data_path/'small_data/pics_data'/czi_name
@@ -99,28 +98,28 @@ def czisave_gui(czi_name, data_path):
             
             czi_id = db.get_czis_id(czi_name)
             
-            for c in range(num_channels):
-                while True:
-                    channel_imgarr_all = czi_part[0, 0, :, c, 0, :, ]  # correct (69, 1557, 2290)
-                    channel = c+1
-                    channel_name = '/channel_' + str(channel)
-                    channel_path = str(save_path) + channel_name
-                    try:
-                        os.mkdir(channel_path)
-                    except FileExistsError: 
-                        print(str(channel_name) + ' is saved')
-                    
-                    for t in range(time):
-                        img = Image.fromarray(channel_imgarr_all[t]*50)
-                        img_name = ('frame_'+str(int(t+1)).zfill(4))
-                        save_name = ('/' + img_name + '.png')
-                        img.save(str(channel_path) +  save_name)
-                        db.new_img(img_name, channel, t, czi_name, czi_id)
-                        img_here = tuple([czi_name, channel, img_name])
-                        img_id = db.get_img_id(img_here)
-                        db.set_img_czi(img_id, czi_id)
-                        print('saved ', img_name)
-                    break
+
+            while True:
+                channel_imgarr_all = czi_part[0, 0, :, channel, 0, :, ]  # correct (69, 1557, 2290)
+                channel = channel+1
+                channel_name = '/channel_' + str(channel)
+                channel_path = str(save_path) + channel_name
+                try:
+                    os.mkdir(channel_path)
+                except FileExistsError: 
+                    print(str(channel_name) + ' is saved')
+                
+                for t in range(time):
+                    img = Image.fromarray(channel_imgarr_all[t]*50)
+                    img_name = ('frame_'+str(int(t+1)).zfill(4))
+                    save_name = ('/' + img_name + '.png')
+                    img.save(str(channel_path) +  save_name)
+                    db.new_img(img_name, channel, t, czi_name, czi_id)
+                    img_here = tuple([czi_name, channel, img_name])
+                    img_id = db.get_img_id(img_here)
+                    db.set_img_czi(img_id, czi_id)
+                    print('saved ', img_name)
+                break
                 print('saved channel', channel)
             break
         break
