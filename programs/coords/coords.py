@@ -6,7 +6,7 @@ from ultralytics import YOLO
 
 #%% funcs
 
-def give_coords(in_tile, need_conf, class_labels, img_id, coords_start, czi_name, modelname):           # point coords in 640x640 tiles
+def give_coords(in_tile, class_labels, img_id, coords_start, czi_name, modelname):           # point coords in 640x640 tiles
     x0 = coords_start[0]   
     y0 = coords_start[1]
     coords_all = []
@@ -16,16 +16,16 @@ def give_coords(in_tile, need_conf, class_labels, img_id, coords_start, czi_name
             conf = math.ceil((box.conf[0] * 100)) / 100
             cls = int(box.cls[0])  
             label = class_labels[cls]    
-       	    if conf >= need_conf:
-                   coords_box = []
-                   x1, y1, x2, y2 = box.xyxy[0]                            # boxen bereits aus YOLO
-                   x1, y1, x2, y2 = int(x1), int(y1), int(x2), int(y2)     
-                   w, h = x2 - x1, y2 - y1
-                   mw = x2 - w/2 + x0
-                   coords_box.append(int(mw))
-                   mh = y2 - h/2 + y0
-                   coords_box.append(int(mh))
-                   coords_all.append([img_id, coords_box, str(label), czi_name, modelname, conf])     # array for later + tile_start
+
+            coords_box = []
+            x1, y1, x2, y2 = box.xyxy[0]                            # boxen bereits aus YOLO
+            x1, y1, x2, y2 = int(x1), int(y1), int(x2), int(y2)     
+            w, h = x2 - x1, y2 - y1
+            mw = x2 - w/2 + x0
+            coords_box.append(int(mw))
+            mh = y2 - h/2 + y0
+            coords_box.append(int(mh))
+            coords_all.append([img_id, coords_box, str(label), czi_name, modelname, conf])     # array for later + tile_start
 
     return coords_all
           
@@ -102,10 +102,10 @@ def img_coords_list(splitted_img_list, tile_basics, model, modelname, need_conf,
                 curr_name = tile_basics[t][0]
                 coords_start = np.array(tile_basics[t][1])      # arrays to eays + with coords
                 
-                model.to('cuda')
-                in_tile = model(curr_tile, device = 'cuda')
+                # model.to('cuda')
+                in_tile = model(curr_tile, device = 'cuda', max_det=1024, conf = need_conf)
 
-                tile_coords = give_coords(in_tile, need_conf, class_labels, img_id, coords_start, czi_name, modelname)
+                tile_coords = give_coords(in_tile, class_labels, img_id, coords_start, czi_name, modelname)
 
                 results_img.append([curr_name, tile_coords])    # + coords_start
                 t += 1
