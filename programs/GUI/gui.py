@@ -84,7 +84,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         # self.timespan_now = 7
         # self.filename = None
         self.class_labels = ['apoptosis', 'mitosis']
-        self.modelname = 'yolo_larger_111.pt'
+        self.modelname = 'withoutB23_60.pt'
         self.img_size = None
         self.curr_date = datetime.datetime.today().strftime('%Y%m%d')
         
@@ -322,7 +322,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         database_text = qwid.QLabel('Current database : ')
         self.layoutUR.addWidget(database_text, 0, 0)
         self.database_display = qwid.QLineEdit()
-        self.database_display.setReadOnly(True)
+        # self.database_display.setReadOnly(True)
         self.layoutUR.addWidget(self.database_display, 0, 1)
         
         filename_text = qwid.QLabel('Current czi : ')
@@ -376,7 +376,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.choose_look_channel.setText('1')
         self.display_labels.addItem('apoptosis')
         self.display_labels.addItem('mitosis')
-        self.modelname_display.setText('yolo_cuda_100.pt')
+        self.modelname_display.setText('withoutB23_60.pt')
         self.curr_confi.setValue(51)
         self.curr_radius.setValue(3)
         self.curr_timespan.setValue(7)
@@ -425,6 +425,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         if self.czi_path:   
             self.full_path = Path(self.czi_path)
             self.curr_czi = str(self.full_path.name)          # gives 'name.czi'
+            self.database_display.setText(self.curr_czi)        # displays on right side
             self.filename_display.setText(self.curr_czi)        # displays on right side
             czi_here = asczi.CziFile(str(self.full_path))
             time_czi = czi_here.get_dims_shape()[0]['T'][1]
@@ -543,8 +544,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             print(row)
     
     def save_data(self):
-        czi_name = self.curr_czi
-        db.dump_db(czi_name)
+        db_name = self.database_display.text()
+        db.dump_db(db_name)
 
 
     def load_data(self):
@@ -552,7 +553,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         name_path = Path(self.sql_path)
         self.curr_sql = str(name_path.name)[:-4]
         self.database_display.setText(self.curr_sql)
-        db.reload_db(self.curr_sql)
+        self.conn, self.cur = db.reload_db(self.curr_sql)
         
 
     def reset_data(self):
@@ -651,7 +652,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.set_channels()
         img_id = self.curr_img_id_read
         img_size = self.img_size.text()
-        timepoint = self.timepoint
+        timepoint = self.timepoint+1
         channel = int(channel)
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
@@ -991,11 +992,12 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
     def czi_save_gui(self):
         print('now reading\n', self.curr_czi)
+        channel = str(self.choose_read_channel.text())
         czi_name_here = str(self.curr_czi)
         czi_path = data_path/'czi_data'/str(czi_name_here)
         czi_here = asczi.CziFile(str(czi_path))
         db.new_czi(czi_name_here, czi_here)
-        czi_read.czisave_gui(czi_name_here, data_path)
+        czi_read.czisave_gui(czi_name_here, data_path, channel)
         print('reading done')
         return
 
