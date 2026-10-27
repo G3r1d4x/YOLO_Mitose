@@ -10,8 +10,7 @@ from PIL import Image
 # wichti im Image : Dimensionen [y][x]
 
 def load_img(img_name):
-    # import programs.databases.database as db
-    
+
     img = Image.open(img_name)
     img = np.array(img)
 
@@ -242,7 +241,7 @@ def split_directory(take_path, save_path, channel, czi_name):
 
 def split_directory_by_czi(take_path, save_path, channel, czi_name):
     import programs.databases.database as db
-    listed_pics = sorted(db.img_names_by_czi(czi_name))
+    listed_pics = sorted(db.img_names_by_czi(czi_name, channel))
     listed_pics = listed_pics[:-2]
     
     while True:
