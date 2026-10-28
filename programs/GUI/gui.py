@@ -21,6 +21,7 @@ path = Path(__file__).resolve().parent.parent.parent
 sys.path.append(str(path))
 programs = path/'programs/'
 data_path = path/'data/'
+db_name = 'czi_imgs_tiles'
 
 import programs.main as main
 import programs.databases.database as db
@@ -544,9 +545,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             print(row)
     
     def save_data(self):
-        db_name = self.database_display.text()
-        db.dump_db(db_name)
-
+        db_save_name = self.database_display.text()
+        db.dump_db(db_name, db_save_name)
 
     def load_data(self):
         self.sql_path, _ = qwid.QFileDialog.getOpenFileName(self, 'Select database', str(data_path/'databases/'))
@@ -561,10 +561,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.reset_check_1 = 1
         elif self.reset_check_1 == 1:
             self.reset_check_1 = 0
-
+        
         self.reset_checkbox_1.setText(str(self.reset_check_1))
         if self.reset_check_1 == 1 and self.reset_check_2 == 1:
-            db.close_db(self.curr_czi)
+            db_save_name = self.database_display.text()
+            db.close_db(db_name, db_save_name)
             self.reset_check_1 = 0
             self.reset_check_2 = 0
             self.reset_checkbox_1.setText(str(self.reset_check_1))
@@ -577,10 +578,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.reset_check_2 = 1
         elif self.reset_check_2 == 1:
             self.reset_check_2 = 0
-            
+        
         self.reset_checkbox_2.setText(str(self.reset_check_2))
         if self.reset_check_1 == 1 and self.reset_check_2 == 1:
-            db.reset_tables()
+            db_save_name = self.database_display.text()
+            db.close_db(db_name, db_save_name)
             self.reset_check_1 = 0
             self.reset_check_2 = 0
             self.reset_checkbox_1.setText(str(self.reset_check_1))
