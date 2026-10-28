@@ -46,17 +46,17 @@ atexit.register(lambda: (cur.close(), conn.close()))
 
 # to save databese
 
-def dump_db(db_name):
+def dump_db(db_name, save_name):
     date = datetime.today().strftime('%Y%m%d_%H%M%S')
     
     if '.czi' in db_name:
-        sql_name = db_name[:-4] + '_' + date
+        sql_name = save_name[:-4] + '_' + date
     else:
-        sql_name = db_name + '_' + date
+        sql_name = save_name + '_' + date
     
     (data_path / 'databases').mkdir(parents=True, exist_ok=True)
     
-    dump_name = data_path/(f'databases/{sql_name}.sql')
+    dump_path = data_path/(f'databases/{sql_name}.sql')
     
     query = [
             'mysqldump',
@@ -65,7 +65,7 @@ def dump_db(db_name):
             '--protocol=TCP',
             '-u', db_user,
             '--no-tablespaces',
-            '--result-file', str(dump_name),
+            '--result-file', str(dump_path),
             db_name]
     result = subprocess.run(query, 
                             capture_output=True, 
@@ -73,12 +73,12 @@ def dump_db(db_name):
     if result.returncode != 0:
         raise RuntimeError(f'mysqldump failed: {result.stderr}')
     
-    return dump_name
+    return dump_path
 
 # to read sql
 
-def load_db(dump_name):
-    with open(dump_name, 'r') as f:
+def load_db(dump_path):
+    with open(dump_path, 'r') as f:
         result = subprocess.run(
             ['mysql', '-h', db_host, '-P', db_port, '--protocol=TCP', '-u', db_user, db_name],
             stdin=f,
@@ -98,27 +98,27 @@ def connect_db():
     cur = conn.cursor(buffered=True)
     return conn, cur
 
-def recreate_db(target_db):
+def recreate_db(db_name):
     subprocess.run(
         ['mysql', '-h', db_host, '-P', db_port, '--protocol=TCP', '-u', db_user,
-         '-e', f'DROP DATABASE IF EXISTS `{target_db}`; CREATE DATABASE `{target_db}`;'],
+         '-e', f'DROP DATABASE IF EXISTS `{db_name}`; CREATE DATABASE `{db_name}`;'],
         check=True)
     
-def reload_db(dump_name):
+def reload_db(sql_name):
     global conn, cur
     try:
         cur.close()
         conn.close()
     except Exception:
         pass
-    dump_path = data_path/(f'databases/{dump_name}.sql')
-    recreate_db(dump_name)
-    load_db(dump_path)
+    dump_path = data_path/(f'databases/{sql_name}.sql')
     conn, cur = connect_db()
+    recreate_db(db_name)
+    load_db(dump_path)
     return conn, cur
 
-def close_db(czi_name):
-    dump_db(czi_name)
+def close_db(db_name, save_name):
+    dump_db(db_name, save_name)
     reset_tables()
     
 
