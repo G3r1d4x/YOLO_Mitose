@@ -4,6 +4,7 @@ import os
 import shutil
 from ultralytics import YOLO
 
+epochs = 60
 #%% funcs
 
 def give_coords(in_tile, class_labels, img_id, coords_start, czi_name, modelname):           # point coords in 640x640 tiles
