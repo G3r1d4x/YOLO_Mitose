@@ -6,12 +6,12 @@ import aicspylibczi as asczi
 from ultralytics import YOLO
 import sys
 import mysql.connector
-import sqlite3
+# import sqlite3
 from PIL import Image
-import cv2
+# import cv2
 import numpy as np
-import csv
-import torch
+# import csv
+# import torch
 from openpyxl import Workbook
 import datetime
 
@@ -37,7 +37,7 @@ czi_name = 'B2+CTRL_d2x2-FAv-Spy650.czi'
 read_channel = 2
 look_channel = 1
 confi = 51
-modelname = 'yolo_larger_111.pt'
+modelname = 'withoutB23_60.pt'
 train_name = 'yolo_models/' + modelname
 train_path = data_path/train_name
 model = YOLO(train_path)
@@ -207,7 +207,7 @@ def list_imgs(tiem, imgarr_all, czi_name, czi_id, channel):
 
     try:
         for t in range(tiem):
-            img = imgarr_all[t]*100
+            img = imgarr_all[t]*42
             img_name = ('pic_'+str(int(t+1)).zfill(4))
             db.new_img(img_name, channel, t, czi_name, czi_id)
             img_here = tuple([czi_name, channel, img_name])
@@ -217,7 +217,7 @@ def list_imgs(tiem, imgarr_all, czi_name, czi_id, channel):
 
     except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError, IndexError, mysql.connector.errors.DatabaseError, mysql.connector.errors.InternalError):
         for t in range(tiem):
-            img = imgarr_all[t]*100
+            img = imgarr_all[t]*10
             img_name = ('pic_'+str(int(t+1)).zfill(4))
             img_here = tuple([czi_name, channel, img_name])
             img_id = db.get_img_id(img_here)
@@ -673,6 +673,8 @@ def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, mode
     
     # state: large image in rgb
     
+    splitted_img_list = []
+    
     for t in range(len(rgb_list)):
         try:
             img = rgb_list[t]
@@ -816,7 +818,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     for coordlist in coords_by_img:
         for c in coordlist:
             try:
-                db.new_point(c[0]-1, c[1], c[2], c[3], c[4], c[5])
+                db.new_point(c[0], c[1], c[2], c[3], c[4], c[5])
                 coords_of_all.append(c)
             except mysql.connector.errors.IntegrityError:
                 print('already saved img ', i)
