@@ -6,7 +6,7 @@ import atexit
 import ast
 from pathlib import Path
 import subprocess
-import os
+# import os
 
 path = Path(__file__).resolve().parent.parent.parent
 data_path = path/'data/'
