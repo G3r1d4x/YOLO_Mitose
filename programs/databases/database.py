@@ -6,13 +6,14 @@ import atexit
 import ast
 from pathlib import Path
 import subprocess
-import os
+# import os
 
 path = Path(__file__).resolve().parent.parent.parent
 data_path = path/'data/'
 
-db_host = 'localhost'
+db_host = '127.0.0.1'
 db_user = 'local_user'
+db_port = '3306'
 db_name = 'czi_imgs_tiles'
 
 x = 0
@@ -45,44 +46,46 @@ atexit.register(lambda: (cur.close(), conn.close()))
 
 # to save databese
 
-def dump_db(czi_name):
-    date = datetime.today().strftime('%Y%m%d_%H%M%S')  
-    sql_name = czi_name[:-4] + '_' + date
+def dump_db(db_name, save_name):
+    date = datetime.today().strftime('%Y%m%d_%H%M%S')
     
-    while True:
-        try:
-            os.mkdir(data_path/'databases/')
-            break
-        except FileExistsError:
-            break
+    if '.czi' in db_name:
+        sql_name = save_name[:-4] + '_' + date
+    else:
+        sql_name = save_name + '_' + date
     
-    dump_name = data_path/(f'databases/{sql_name}.sql')
+    (data_path / 'databases').mkdir(parents=True, exist_ok=True)
+    
+    dump_path = data_path/(f'databases/{sql_name}.sql')
     
     query = [
             'mysqldump',
-            '-h', db_host,
+            '-h', db_host, 
+            '-P', db_port, 
+            '--protocol=TCP',
             '-u', db_user,
             '--no-tablespaces',
-            db_name,
-            '--result-file', str(dump_name)
-        ]
+            '--result-file', str(dump_path),
+            db_name]
     result = subprocess.run(query, 
                             capture_output=True, 
                             text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f'mysqldump failed: {result.stderr}')
     
-    return dump_name
+    return dump_path
 
 # to read sql
 
-def load_db(dump_name):
-    with open(dump_name, 'r') as f:
+def load_db(dump_path):
+    with open(dump_path, 'r') as f:
         result = subprocess.run(
-            ['mysql', '-h', db_host, '-u', db_user, db_name],
+            ['mysql', '-h', db_host, '-P', db_port, '--protocol=TCP', '-u', db_user, db_name],
             stdin=f,
             capture_output=True,
-            text=True
-            )
-
+            text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f'mysql load failed: {result.stderr}')
 
 def connect_db():
     conn = mysql.connector.connect(
@@ -91,20 +94,31 @@ def connect_db():
         database = db_name,   # <-- this makes it the active database
         autocommit=False,
         connection_timeout=10,
-        use_pure=True
-    )
+        use_pure=True)
     cur = conn.cursor(buffered=True)
     return conn, cur
 
+def recreate_db(db_name):
+    subprocess.run(
+        ['mysql', '-h', db_host, '-P', db_port, '--protocol=TCP', '-u', db_user,
+         '-e', f'DROP DATABASE IF EXISTS `{db_name}`; CREATE DATABASE `{db_name}`;'],
+        check=True)
     
-def reload_db(dump_name):
-    dump_path = data_path/(f'databases/{dump_name}.sql')
-    load_db(dump_path)
+def reload_db(sql_name):
+    global conn, cur
+    try:
+        cur.close()
+        conn.close()
+    except Exception:
+        pass
+    dump_path = data_path/(f'databases/{sql_name}.sql')
     conn, cur = connect_db()
+    recreate_db(db_name)
+    load_db(dump_path)
     return conn, cur
 
-def close_db(czi_name):
-    dump_db(czi_name)
+def close_db(db_name, save_name):
+    dump_db(db_name, save_name)
     reset_tables()
     
 
@@ -255,7 +269,7 @@ def new_img(img_name, channel, timepoint, czi_name, czi_id):
     CREATE TABLE IF NOT EXISTS images (
         img_id INT AUTO_INCREMENT PRIMARY KEY,
         img_name VARCHAR(255),
-        timepoint FLOAT,
+        timepoint INT,
         czi_id INT,
         czi_name VARCHAR(255),
         channel INT,
@@ -468,13 +482,13 @@ def coords_by_image(czi_name, read_channel):
     return coords_by_ids
     
 
-def img_names_by_czi(czi_name):
+def img_names_by_czi(czi_name, read_channel):
     query = """
         SELECT img_name
         FROM images i
-        WHERE czi_name = %s AND channel = 1;
+        WHERE czi_name = %s AND channel = %s;
     """
-    cur.execute(query, (czi_name,))
+    cur.execute(query, (czi_name, read_channel))
     rows = list(cur.fetchall())         # list of tupels
     rows.sort()                     # sorts by x
     conn.commit()
@@ -1030,30 +1044,201 @@ def return_series_list():
 
 
 
+#%% GUI own conn / cur
+
+
+def new_czi_gui(czi_name, czi_here, conn_here, cur_here):     
+    num_channels, num_slides, duration, size_x, size_y, px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s = get_metadata(czi_here)
+    cur.execute('''
+    CREATE TABLE IF NOT EXISTS czis (
+    	czi_id INT AUTO_INCREMENT PRIMARY KEY,
+    	czi_name VARCHAR(255) UNIQUE,
+    	num_channels INT,
+    	num_slides INT,
+        duration FLOAT,
+    	size_x INT,
+    	size_y INT,
+    	px_dist_x FLOAT,
+    	px_dist_y FLOAT,
+    	frametime FLOAT,
+    	pxtime FLOAT,
+    	day VARCHAR(255),
+    	h_min_s VARCHAR(255)
+    )
+    ''')
+    conn_here.commit()
+    cur_here.execute("SELECT czi_id FROM czis WHERE czi_name=%s", (czi_name,))
+    row = cur.fetchone()
+    if row is None:
+        cur_here.execute("""INSERT INTO czis 
+                    (czi_name, num_channels, num_slides, duration, size_x, size_y, 
+                     px_dist_x, px_dist_y, frametime, pxtime, day, h_min_s) 
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""", 
+                    (czi_name, num_channels, num_slides, duration, size_x, size_y, px_dist_x, px_dist_y, float(frametime), float(pxtime), day, h_min_s))
+
+def img_names_by_czi_gui(czi_name, read_channel, conn_here, cur_here):
+    query = """
+        SELECT img_name
+        FROM images i
+        WHERE czi_name = %s AND channel = %s;
+    """
+    cur_here.execute(query, (czi_name, read_channel))
+    rows = list(cur_here.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    conn_here.commit()
+    return rows
+
+def get_img_id_gui(img_here, conn_here, cur_here):           # img_here = choose_img = tuple
+    czi_name = img_here[0]
+    channel = img_here[1]
+    img_name = img_here[2]
+    cur_here.execute("""SELECT img_id FROM images
+                WHERE czi_name=%s AND
+                channel=%s AND
+                img_name=%s """,
+                (czi_name, channel, img_name))
+    conn_here.commit()
+    results = cur_here.fetchone()
+    return results[0]
+
+def get_img_channel_gui(img_id, conn_here, cur_here):           # img_here = choose_img = tuple
+    cur_here.execute("""SELECT channel FROM images
+                WHERE img_id = %s """, (img_id, ))
+    conn_here.commit()
+    results = cur_here.fetchall()
+    return results[0][0]
+
+def get_img_time_gui(img_id, conn_here, cur_here):           # img_here = choose_img = tuple
+    cur_here.execute("""SELECT timepoint FROM images
+                WHERE img_id = %s """, (img_id, ))
+    conn_here.commit()
+    results = cur_here.fetchall()
+    timepoint = (results[0][0] + 1)
+    timepoint = int(timepoint)
+    return timepoint
+
+
+def czi_frametime_gui(czi_name, conn_here, cur_here):
+    cur_here.execute("SELECT frametime FROM czis WHERE czi_name=%s", (czi_name, ))
+    conn_here.commit()
+    result = cur_here.fetchall()
+    return result[0][0]
+
+
+def get_tile_id_gui(tile_name, img_id, channel, conn_here, cur_here):
+    query = """
+        SELECT t.tile_id                      
+        FROM tiles t
+        JOIN images i ON i.img_id = t.img_id
+        WHERE t.tile_name = %s AND t.img_id = %s AND i.channel = %s;
+    """
+    cur_here.execute(query, (tile_name, img_id, channel))
+    conn_here.commit()
+    tile_id = cur_here.fetchall()
+    return tile_id[0][0]
+
+
+def get_tiles_from_image_gui(img_id, conn_here, cur_here):          # works, gives names in list
+    query = """
+        SELECT t.tile_name                      
+        FROM tiles t
+        JOIN images i ON t.img_id = i.img_id
+        WHERE i.img_id = %s;
+    """
+    cur_here.execute(query, (img_id,))
+    conn_here.commit()
+    rows = cur_here.fetchall()
+    
+    # Return just the filenames as a list
+    return [row[0] for row in rows]
 
 
 
+def coords_from_image_gui(img_id, conn_here, cur_here):
+    query = """
+        SELECT p.xp, p.yp
+        FROM points p
+        JOIN images i ON p.img_id = i.img_id
+        WHERE i.img_id = %s;
+    """
+    cur_here.execute(query, (img_id,))
+    rows = list(cur_here.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    rows_once = list(dict.fromkeys(rows))
+    conn_here.commit()
+    return rows_once
+
+def points_in_img_gui(img_id, conn_here, cur_here):
+    query = """
+        SELECT xp, yp
+        FROM points
+        WHERE img_id = %s;
+    """
+    cur_here.execute(query, (img_id,))
+    rows = list(cur_here.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    conn_here.commit()
+    return rows
+
+def type_of_point_gui(coord, img_id, conn_here, cur_here):
+    query = """
+        SELECT point_type
+        FROM points 
+        WHERE xp = %s AND yp = %s AND img_id = %s;
+    """
+    cur_here.execute(query, (int(coord[0]), int(coord[1]), int(img_id)))
+    result = cur_here.fetchall()[0][0]
+    conn_here.commit()
+    return result
 
 
+def series_from_czi_gui(czi_name, conn_here, cur_here):
+    query = """
+        SELECT series
+        FROM timeseries
+        WHERE czi_name = %s;
+    """
+    cur_here.execute(query, (czi_name, ))
+    rows = list(cur_here.fetchall())     
+    rows.sort()                     
+    clean_rows = []
+    for l in rows:
+        int_row = ast.literal_eval(l[0])
+        clean_rows.append(int_row)     
+    conn_here.commit()
+    return clean_rows
 
+def series_from_img_gui(img_id, conn_here, cur_here):
+    query = """
+        SELECT series
+        FROM timeseries
+        WHERE img_id = %s;
+    """
+    cur_here.execute(query, (img_id, ))
+    rows = list(cur_here.fetchall())      
+    rows.sort()  
+    clean_rows = []
+    for l in rows:
+        int_row = ast.literal_eval(l[0])
+        clean_rows.append(int_row)                   
+    conn_here.commit()
+    return clean_rows
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+def series_from_here_gui(coord, img_id, conn_here, cur_here):
+    query = """
+        SELECT s.series
+        FROM timeseries s
+        JOIN images i ON s.img_id = i.img_id
+        WHERE s.xp = %s AND s.yp = %s AND s.img_id = %s;
+    """
+    cur_here.execute(query, (int(coord[0]), int(coord[1]), int(img_id)))
+    row = list(cur_here.fetchall())      
+    row.sort()  
+    clean_row = []
+    for l in row:
+        clean_row = ast.literal_eval(l[0])                 
+    conn_here.commit()
+    return clean_row
 
 
 
