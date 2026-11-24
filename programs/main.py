@@ -17,10 +17,11 @@ import datetime
 
 # create directories
 
-path = Path(__file__).resolve().parent.parent
+root_path = Path('').resolve().parent.parent.parent.parent.parent
+path = Path(__file__).resolve().parent.parent#.parent
 sys.path.append(str(path))
 programs = path/'programs/'
-data_path = path/'data/'
+data_path = root_path/'mnt/mydrive/czi_data/'
 
 # import own programs
 
@@ -37,7 +38,7 @@ czi_name = 'B2+CTRL_d2x2-FAv-Spy650.czi'
 read_channel = 2
 look_channel = 1
 confi = 51
-modelname = 'withoutB23_60.pt'
+modelname = 'model_final.pt'
 train_name = 'yolo_models/' + modelname
 train_path = data_path/train_name
 model = YOLO(train_path)
@@ -843,7 +844,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     timeseries_read = read_areas.area_fulltime_czi(img_list_read, radius, img_id_list_read, czi_name, read_channel, read_channel)
     timeseries_look = read_areas.area_fulltime_czi(img_list_look, radius, img_id_list_look, czi_name, read_channel, look_channel)
 
-    csv_name_base = str(data_path/('timeseries_' + czi_name[:-4] + '_'))
+    csv_name_base = str(data_path/('timeseries/timeseries_' + czi_name[:-4] + '_'))
     today = datetime.datetime.today().strftime('%Y%m%d')
     slide_types = ['info', 'channel_read', 'channel_look']
 
