@@ -5,8 +5,10 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 import openpyxl 
 
-path = Path(__file__).resolve().parent.parent.parent
-data_path = path/'data/'
+root_path = Path('').resolve().parent.parent.parent.parent.parent
+path = Path(__file__).resolve().parent.parent#.parent
+programs = path/'programs/'
+data_path = root_path/'mnt/mydrive/czi_data/'
 
 #%% functions
 
@@ -137,7 +139,7 @@ def timespan_area_both(coord, img_list_read, img_list_look, czi_name, read_chann
 
 def timespan_image(coords_in_img, timepoint, img_list, radius, timespan, class_labels, channel_name, read_channel, czi_name, date):
     
-    csv_name_base = str(data_path/('timeseries_' + czi_name[:-4] + '_'))
+    csv_name_base = str(data_path/('timeseries/timeseries_' + czi_name[:-4] + '_'))
     csv_path = str(csv_name_base + 'point_data_' + date + '.xlsx')
     wb = openpyxl.load_workbook(csv_path)
     slidename = str('timespans channel ' + str(channel_name))
@@ -179,7 +181,7 @@ def timespan_image(coords_in_img, timepoint, img_list, radius, timespan, class_l
 
 def timespan_czi(img_list, img_id_list, radius, timespan, class_labels, czi_name, channel_name, read_channel, date):
 
-    csv_name_base = str(data_path/('timeseries_' + czi_name[:-4] + '_'))
+    csv_name_base = str(data_path/('timeseries/timeseries_' + czi_name[:-4] + '_'))
     csv_path = str(csv_name_base + 'point_data_' + date + '.xlsx')
     wb = openpyxl.load_workbook(csv_path)
     slidename = str('timespans channel ' + str(channel_name))
