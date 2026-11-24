@@ -8,8 +8,10 @@ from pathlib import Path
 import subprocess
 # import os
 
-path = Path(__file__).resolve().parent.parent.parent
-data_path = path/'data/'
+root_path = Path('').resolve().parent.parent.parent.parent.parent
+path = Path(__file__).resolve().parent.parent#.parent
+programs = path/'programs/'
+data_path = root_path/'mnt/mydrive/czi_data/'
 
 db_host = '127.0.0.1'
 db_user = 'local_user'
@@ -414,7 +416,7 @@ def img_ids_by_czi(czi_name):
     query = """
         SELECT img_id
         FROM images
-        WHERE czi_name = %s AND channel = 1;
+        WHERE czi_name = %s;
     """
     cur.execute(query, (czi_name,))
     rows = list(cur.fetchall())         # list of tupels
@@ -660,6 +662,7 @@ def new_point(img_id, coords, point_type, czi_name, modelname, confidence):     
         timepoint INT,
         model VARCHAR(255),
         confidence FLOAT,
+        rating INT,
         CONSTRAINT point_once UNIQUE (img_id, xp, yp),
         FOREIGN KEY (img_id) REFERENCES images(img_id))""")
     conn.commit()
@@ -674,8 +677,9 @@ def new_point(img_id, coords, point_type, czi_name, modelname, confidence):     
                     czi_name,
                     timepoint,
                     model,
-                    confidence) 
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""", (xp, yp, img_id, point_type, czi_name, timepoint, modelname, confidence))
+                    confidence,
+                    rating) 
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""", (xp, yp, img_id, point_type, czi_name, timepoint, modelname, confidence, 0))
         conn.commit()
         point_id = cur.lastrowid
     else:
@@ -694,6 +698,7 @@ def create_table_points():
         timepoint INT,
         model VARCHAR(255),
         confidence FLOAT,
+        rating INT,
         CONSTRAINT point_once UNIQUE (img_id, xp, yp),
         FOREIGN KEY (img_id) REFERENCES images(img_id))""")
     conn.commit()
@@ -714,6 +719,9 @@ def set_point_img(point_id, img_id):                     # tile part of image
     cur.execute("UPDATE points SET img_id=%s WHERE point_id=%s", (img_id, point_id))
     conn.commit()
 
+def set_point_rating(point_id, rate):          # maybe add to create new, only mitosis or
+    cur.execute("UPDATE points SET rating=%s WHERE point_id=%s", (rate, point_id))
+    conn.commit()
 
 def get_csv_point_list(czi_name):
     query = """
@@ -841,6 +849,32 @@ def confi_of_point(coord, img_id):
     conn.commit()
     return(confi)
     
+def points_if_confi(czi_name, confi, read_channel):
+    confi = confi/100
+    good_points = []
+    img_ids = img_ids_by_channel(czi_name, read_channel)
+    for i_id in img_ids:
+        coords = coords_from_image(i_id)
+        for c in coords:
+            conf = confi_of_point(c, i_id)
+            if conf >= confi:
+                good_points.append([c, confi])
+    
+    return(good_points)
+    
+
+def points_good(czi_name, rating):
+    query = """SELECT xp, yp 
+                FROM points
+                WHERE czi_name = %s AND rating >= %s
+        """
+    cur.execute(query, (czi_name, rating))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    rows_once = list(dict.fromkeys(rows))
+    conn.commit()
+    return rows_once
+
 
 def time_of_event(coord, czi_name):
     query = """
@@ -899,7 +933,7 @@ def look_points_list():
     cur.execute("SELECT * FROM points")
     result = cur.fetchall()
     conn.commit()
-    print('id, type, x, y, img_id, time, model, confidence')
+    print('id, type, x, y, img_id, time, model, confidence, usable')
     for row in result:
         print(row)
         
