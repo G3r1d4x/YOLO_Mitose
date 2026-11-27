@@ -855,7 +855,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     for slide_name in slide_types:
         if slide_name == 'info': 
             ws_info = wb.create_sheet(slide_name)
-            ws_info.append(['point id', 'coord x','y', 'type', 'confidence', 'frame'])
+            ws_info.append(['point id', 'frame', 'coord x','y', 'type', 'confidence', 'rating'])
             point_list = db.points_for_list(czi_name)
             for point_id, point in zip(point_id_list, point_list):
                 ws_info.append([point_id] + point)
@@ -873,7 +873,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
             for point_id, coord, row in zip(point_id_list, coords_of_all, timeseries_look):
                 german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
                 ws_look.append([point_id, coord[1][0] , coord[1][1]] + german_row)
-    wb.save(str(csv_name_base + 'point_data_' + today + '.xlsx'))
+    wb.save(str(csv_name_base + today + '.xlsx'))
 
     read_areas.timespan_czi(img_list_read, img_id_list_read, radius, timespan, class_labels, czi_name, 'read' , read_channel, today)
     read_areas.timespan_czi(img_list_look, img_id_list_read, radius, timespan, class_labels, czi_name, 'look' , read_channel, today)        

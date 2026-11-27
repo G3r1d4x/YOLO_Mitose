@@ -13,9 +13,12 @@ from ultralytics import YOLO
 # import mysql.connector
 import matplotlib.pyplot as plt
 from matplotlib.widgets import TextBox, Button
+from openpyxl import Workbook
 import numpy as np
 import datetime
 # import torch
+import gc
+
 
 root_path = Path('').resolve().parent.parent.parent.parent.parent
 path = Path(__file__).resolve().parent.parent#.parent
@@ -394,6 +397,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.setCentralWidget(container)
 
 
+    def clean_mem(self, big_list):
+        del big_list
+        gc.collect()
+
 
     # select functions
     # czi work
@@ -549,15 +556,53 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         for row in points_here:
             print(row)
     
+    
+    def save_csv(self):
+        
+        csv_name_base = str(data_path/('timeseries/timeseries_' + self.curr_czi[:-4] + '_'))
+        today = datetime.datetime.today().strftime('%Y%m%d')
+        slide_types = ['info', 'channel_read', 'channel_look']
+        
+        wb = Workbook()
+        wb.remove(wb.active)
+        point_id_list = db.get_csv_point_list(self.curr_czi)
+        for slide_name in slide_types:
+            if slide_name == 'info': 
+                ws_info = wb.create_sheet(slide_name)
+                ws_info.append(['point id', 'coord x','y', 'type', 'confidence', 'frame'])
+                point_list = db.points_for_list(self.curr_czi)
+                for point_id, point in zip(point_id_list, point_list):
+                    ws_info.append([point_id] + point)
+            
+        #     elif slide_name == 'channel_read': 
+        #         ws_read = wb.create_sheet(slide_name)
+        #         ws_read.append(['point id', 'coord x','y', 'grey values'])
+        #         for point_id, coord, row in zip(point_id_list, coords_of_all, timeseries_read):
+        #             german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
+        #             ws_read.append([point_id, coord[1][0] , coord[1][1]] + german_row)
+                
+        #     elif slide_name == 'channel_look': 
+        #         ws_look = wb.create_sheet(slide_name)
+        #         ws_look.append(['point id', 'coord x','y', 'grey values'])
+        #         for point_id, coord, row in zip(point_id_list, coords_of_all, timeseries_look):
+        #             german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
+        #             ws_look.append([point_id, coord[1][0] , coord[1][1]] + german_row)
+        # wb.save(str(csv_name_base + 'point_data_' + today + '.xlsx'))
+    
+    
     def save_data(self):
         db_save_name = self.database_display.text()
         db.dump_db(db_name, db_save_name)
+        
+        
+        
+        
 
     def load_data(self):
         self.sql_path, _ = qwid.QFileDialog.getOpenFileName(self, 'Select database', str(data_path/'databases/'))
         name_path = Path(self.sql_path)
         self.curr_sql = str(name_path.name)[:-4]
-        self.database_display.setText(self.curr_sql[:-16])
+        self.database_display.setText(self.curr_sql[:-7])
         self.conn, self.cur = db.reload_db(self.curr_sql)
         
 
@@ -619,9 +664,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         img_list_read = self.img_list_read
         img_list_look = self.img_list_look
+        
         self.timepoint -= 1
         if self.timepoint == -1:
-            self.timepoint = len(img_list_read)
+            self.timepoint = len(img_list_read)-1
+        
         self.show_timepoint(timediff, coord, img_list_read, img_list_look, img_size, date)
 
 
@@ -635,8 +682,9 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         img_list_look = self.img_list_look
         
         self.timepoint += 1
-        if self.timepoint == len(img_list_read) -1 :    
+        if self.timepoint == len(img_list_read):    
             self.timepoint = 0
+            
         self.show_timepoint(timediff, coord, img_list_read, img_list_look, img_size, date)
         
         
@@ -646,17 +694,18 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         date = self.display_date.text()
         img_list_read = self.img_list_read
         img_list_look = self.img_list_look
+        img_id = self.curr_img_id_read
         
         self.curr_ind -= 1
-        
         if self.curr_ind == -1:
-            self.curr_ind = len(self.coord_list)
+            self.curr_ind = len(self.coord_list)-1
         
         self.curr_point = self.coord_list[self.curr_ind]
         coord = self.curr_point
         
-        self.show_timepoint(timediff, coord, img_list_read, img_list_look, img_size, date)
+        self.point_id = db.get_point_id(coord, img_id)
         
+        self.show_timepoint(timediff, coord, img_list_read, img_list_look, img_size, date)
         
         
     def next_coord(self):
@@ -665,28 +714,31 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         date = self.display_date.text()
         img_list_read = self.img_list_read
         img_list_look = self.img_list_look
+        img_id = self.curr_img_id_read
         
         self.curr_ind += 1
-        
-        if self.curr_ind == len(self.coord_list) -1:
+        if self.curr_ind == len(self.coord_list):
             self.curr_ind = 0
         
         self.curr_point = self.coord_list[self.curr_ind]
         coord = self.curr_point
         
+        self.point_id = db.get_point_id(coord, img_id)
+        
         self.show_timepoint(timediff, coord, img_list_read, img_list_look, img_size, date)
 
 
     def prev_framelist(self):
+        czi_name = self.curr_czi
         timediff = int(self.curr_timespan.value()/2)
         img_size = self.img_size.text()
         date = self.display_date.text()
         img_list_read = self.img_list_read
         img_list_look = self.img_list_look
         
-        self.timepoint -= 1
-        if self.timepoint == -1:
-            self.timepoint = len(img_list_read)
+        # self.timepoint -= 1
+        # if self.timepoint == -1:
+        #     self.timepoint = len(img_list_read)-1
         
         self.curr_img_id_read -= 1
         
@@ -698,18 +750,24 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_point = self.coord_list[self.curr_ind]
         coord = self.curr_point
         
+        self.point_id = db.get_point_id(coord, img_id)
+        
+        self.timepoint = db.time_of_event(coord, czi_name)
+        
         self.show_timepoint(timediff, coord, img_list_read, img_list_look, img_size, date)
+
         
     def next_framelist(self):
+        czi_name = self.curr_czi
         timediff = int(self.curr_timespan.value()/2)
         img_size = self.img_size.text()
         date = self.display_date.text()
         img_list_read = self.img_list_read
         img_list_look = self.img_list_look
         
-        self.timepoint += 1
-        if self.timepoint == len(img_list_read) -1 :    
-            self.timepoint = 0
+        # self.timepoint += 1
+        # if self.timepoint == len(img_list_read):    
+        #     self.timepoint = 0
         
         self.curr_img_id_read += 1
         
@@ -721,16 +779,16 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_point = self.coord_list[self.curr_ind]
         coord = self.curr_point
         
+        self.point_id = db.get_point_id(coord, img_id)
+        
+        self.timepoint = db.time_of_event(coord, czi_name)
+        
         self.show_timepoint(timediff, coord, img_list_read, img_list_look, img_size, date)
         
         
-    def rate_point(self):
-        rating = int(self.rate_input.text)
-        db.set_point_rating(self.point_id, rating)
-        # print(rating)
-        return
-    
-    
+    def rate_point(self, rating): 
+        db.set_point_rating(int(self.point_id), int(rating))
+        return(rating)
 
     def compare_channels(self):
         czi_read.display_channels(self.curr_czi, data_path)    
@@ -766,18 +824,47 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         return
     
+    # def prepare_point(self, coord, channel):
+    #     self.set_channels()
+    #     img_id = self.curr_img_id_read
+    #     img_size = self.img_size.text()
+    #     timepoint = self.timepoint+1
+    #     channel = int(channel)
+    #     czi_here = asczi.CziFile(str(self.czi_path))
+    #     czi_part, _ = czi_here.read_image()
+    #     # imgarr_here = czi_part[0, 0, (timepoint-1) , (channel-1), 0, :, ]
+        
+    #     imgarr_all = czi_part[0, 0, :, (channel-1), 0, :, ]
+    #     imgarr = imgarr_all[timepoint]
+    #     vmin, vmax = np.percentile(imgarr, [5, 95])    # no outliers
+    #     imgarr_clipped = np.clip((imgarr - vmin) / (vmax - vmin), 0, 1)
+
+    #     add_width = int(int(img_size)/2)
+    #     x_min = int(coord[0]) - add_width
+    #     x_max = int(coord[0]) + add_width
+    #     y_min = int(coord[1]) - add_width
+    #     y_max = int(coord[1]) + add_width
+        
+    #     point_arr = imgarr_clipped[y_min:y_max , x_min:x_max]
+        
+    #     point_type = db.type_of_point(coord, img_id)
+    #     point_title = str('channel ' + str(channel) + ' , ' + str(coord) + ' , ' + point_type)
+        
+    #     return([point_title, point_arr])
+    
+    
     def prepare_point(self, coord, channel):
         self.set_channels()
         img_id = self.curr_img_id_read
         img_size = self.img_size.text()
-        timepoint = self.timepoint+1
+        timepoint = self.timepoint
         channel = int(channel)
-        czi_here = asczi.CziFile(str(self.czi_path))
-        czi_part, _ = czi_here.read_image()
-        # imgarr_here = czi_part[0, 0, (timepoint-1) , (channel-1), 0, :, ]
         
-        imgarr_all = czi_part[0, 0, :, (channel-1), 0, :, ]
-        imgarr = imgarr_all[timepoint]
+        if channel == int(self.curr_read_channel):
+        	imgarr = self.img_list_read[timepoint]
+        elif channel == int(self.curr_look_channel):
+        	imgarr = self.img_list_look[timepoint]
+
         vmin, vmax = np.percentile(imgarr, [5, 95])    # no outliers
         imgarr_clipped = np.clip((imgarr - vmin) / (vmax - vmin), 0, 1)
 
@@ -827,6 +914,16 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
 
     def show_timepoint(self, timediff, coord, img_list_read, img_list_look, img_size, date):
+        
+        self.plot_ol.clear()
+        self.plot_or.clear()
+        self.plot_ul.clear()
+        self.plot_ur.clear()
+        
+        times = []
+        area_in_time_read = []
+        area_in_time_look = []  
+        
         self.set_channels()
         read_channel = int(self.curr_read_channel)
         look_channel = int(self.curr_look_channel)
@@ -838,11 +935,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         point_id = self.point_id
         point_confi = db.confi_of_point(coord, img_id_read)
         point_type = db.type_of_point(coord, img_id_read)
-        times = []
-        area_in_time_read = []
-        area_in_time_look = []        
         
-        self.rate_input.set_val('1')
         
         for t in range(timepoint-timediff, timepoint+timediff+1):
             times.append(t)
@@ -858,11 +951,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         point_title_read, point_arr_read = self.prepare_point(coord, read_channel)
         point_title_look, point_arr_look = self.prepare_point(coord, look_channel)
 
-        self.plot_ol.clear()
-        self.plot_or.clear()
-        self.plot_ul.clear()
-        self.plot_ur.clear()
-        
         self.plot_ol.set_xlim(0, int(img_size))
         self.plot_ol.set_ylim(0, int(img_size))
         self.plot_ol.set_title(point_title_look)
@@ -876,6 +964,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.plot_or.set_xlabel(str(self.x_min) + ' - ' + str(self.x_max))
         self.plot_or.set_ylabel(str(self.y_min) + ' - ' + str(self.y_max))
         self.plot_or.imshow(point_arr_read, cmap='gray')
+        
+        # here empty TextBox from before
+
+        self.curr_rate = db.rating_of_point(coord, img_id_read)
+        self.rate_input.set_val(self.curr_rate)
         
         plt.sca(self.plot_ul)
         read_areas.plot_timespan(timepoint, times, area_in_time_look, coord, look_channel)
@@ -934,30 +1027,27 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.title_obj = fig.suptitle(czi_name + '\n frame ' + str(self.timepoint) + ' , ' + str(coord) + ' , ' + point_type, fontsize=20)        
         
         
-        self.plot_ol  = fig.add_subplot(2, 2, 1)
-        self.plot_or  = fig.add_subplot(2, 2, 2)
+        self.plot_ol = fig.add_subplot(2, 2, 1)
+        self.plot_or = fig.add_subplot(2, 2, 2)
         self.plot_ul = fig.add_subplot(2, 2, 3)
         self.plot_ur = fig.add_subplot(2, 2, 4)
         
         # Rating input
         
+        self.curr_rate = 0
+        
         rate_text = plt.axes((0.86, 0.65, 0.025, 0.05))
-        rate_text.set_axis_off()
+        rate_text.set_axis_off()    
         rate_text.text(0.2, 0.4, 'Rate : ', size = 'x-large')
         
         self.rate_box = plt.axes((0.9, 0.65, 0.025, 0.05))
-        self.rate_input = TextBox(self.rate_box, '', textalignment='center', initial='1')
+        self.rate_input = TextBox(self.rate_box, '', textalignment='center', initial=self.curr_rate)
         self.rate_input.on_submit(self.rate_point)
-        
+
         rating_scale = plt.axes((0.925, 0.65, 0.025, 0.05))
         rating_scale.set_axis_off()
         rating_scale.text(0.2, 0.4, '/10', size = 'x-large')
 
-        # rate_butt = plt.axes((0.9, 0.65, 0.025, 0.05))
-        # self.butt_next = Button(rate_butt, 'Rate')
-        # self.butt_next.on_clicked(lambda event: self.rate_point)
-        
-        
 
         self.show_timepoint(timediff, coord, self.img_list_read, self.img_list_look, img_size, date)
         plt.show()
