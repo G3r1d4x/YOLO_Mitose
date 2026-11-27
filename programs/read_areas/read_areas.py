@@ -86,7 +86,11 @@ def plot_timespan(timepoint, times, area_in_time, coord, channel_name):
     plt.title('point ' + str(coord) + ' around frame ' + str(timepoint) + ', channel ' + str(channel_name))
     plt.xlabel('frame')
     plt.ylabel('grey values')
-    plt.plot(times, area_in_time, label = str(coord))
+    try:
+        plt.plot(times, area_in_time, label = str(coord))
+    except ValueError:
+        del times[0:(len(times) - len(area_in_time))]
+        plt.plot(times, area_in_time, label = str(coord))
     plt.vlines(timepoint, ymin = min(area_in_time), ymax = max(area_in_time), colors = 'r', linestyle = '--', linewidth = 1)
     plt.grid(linewidth = 0.3)
 
