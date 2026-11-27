@@ -849,6 +849,17 @@ def confi_of_point(coord, img_id):
     conn.commit()
     return(confi)
     
+def rating_of_point(coord, img_id):
+    query = """
+            SELECT rating
+            FROM points
+            WHERE img_id = %s AND xp = %s AND yp = %s;
+        """
+    cur.execute(query, (img_id, int(coord[0]), int(coord[1])))
+    rate = cur.fetchall()[0][0]
+    conn.commit()
+    return(rate)
+
 def points_if_confi(czi_name, confi, read_channel):
     confi = confi/100
     good_points = []
@@ -863,8 +874,8 @@ def points_if_confi(czi_name, confi, read_channel):
     return(good_points)
     
 
-def points_good(czi_name, rating):
-    query = """SELECT xp, yp 
+def points_good_as(czi_name, rating):
+    query = """SELECT xp, yp, timepoint
                 FROM points
                 WHERE czi_name = %s AND rating >= %s
         """
@@ -873,6 +884,7 @@ def points_good(czi_name, rating):
     rows.sort()                     # sorts by x
     rows_once = list(dict.fromkeys(rows))
     conn.commit()
+    rows_once.insert(0, ' x ,  y , time')
     return rows_once
 
 
@@ -916,6 +928,11 @@ def points_for_list(czi_name):
                 WHERE czi_name = %s"""
     cur.execute(query, (czi_name,))
     times = cur.fetchall()
+    query = """SELECT rating 
+                FROM points
+                WHERE czi_name = %s"""
+    cur.execute(query, (czi_name,))
+    rates = cur.fetchall()
     x_coords = []
     y_coords = []
     for c in coordis:
@@ -924,7 +941,7 @@ def points_for_list(czi_name):
     
     all_points = []
     for i in range(len(ids)):
-        full_point = list(list([x_coords[i]]) + list([y_coords[i]]) + list(ids[i])) + list(times[i])
+        full_point = list(times[i]) + list([x_coords[i]]) + list([y_coords[i]]) + list(ids[i]) + list(rates[i])
         all_points.append(list(full_point))
     return(all_points)
 
