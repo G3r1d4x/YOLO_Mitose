@@ -48,14 +48,11 @@ atexit.register(lambda: (cur.close(), conn.close()))
 
 # to save databese
 
-def dump_db(db_name, save_name):
-    date = datetime.today().strftime('%Y%m%d_%H%M%S')
-    
-    if '.czi' in db_name:
-        sql_name = save_name[:-4] + '_' + date
-    else:
-        sql_name = save_name + '_' + date
-    
+def dump_db(db_name, save_name, confi, radius):
+    date = datetime.today().strftime('%H%M%S')
+ 
+    sql_name = save_name + '_' + date + '_c' + f'{confi:02}' + '_r' + f'{radius:02}'
+
     (data_path / 'databases').mkdir(parents=True, exist_ok=True)
     
     dump_path = data_path/(f'databases/{sql_name}.sql')
@@ -119,8 +116,8 @@ def reload_db(sql_name):
     load_db(dump_path)
     return conn, cur
 
-def close_db(db_name, save_name):
-    dump_db(db_name, save_name)
+def close_db(db_name, save_name, confi, radius):
+    dump_db(db_name, save_name, confi, radius)
     reset_tables()
     
 
@@ -886,6 +883,20 @@ def points_good_as(czi_name, rating):
     conn.commit()
     rows_once.insert(0, ' x ,  y , time')
     return rows_once
+
+def points_good_img(img_id, rating):
+    query = """SELECT xp, yp
+                FROM points
+                WHERE img_id = %s AND rating >= %s
+        """
+    cur.execute(query, (img_id, rating))
+    rows = list(cur.fetchall())         # list of tupels
+    rows.sort()                     # sorts by x
+    rows_once = list(dict.fromkeys(rows))
+    conn.commit()
+    return rows_once
+
+
 
 
 def time_of_event(coord, czi_name):
