@@ -5,7 +5,9 @@ Hochfahren
 user id: user_czi
 password: CZIinUKJ
 
-open Program:
+
+Programm öffnen:
+
 Terminal (auf Leiste)
 Eingaben:
 cd ~/Schreibtisch/YOLO_Mitosis (wenn nicht bereits in blau stehend)
@@ -18,8 +20,9 @@ Fehlermeldung
 # Mandatory:
 pylsp_ruff >=2.3.0,<3.0.0 : None (NOK)" wegklicken
 open gui.py (in Ordner /home/czi_ukj/Schreibtisch/YOLO_Mitosis/programs/GUI)
-run
+[F5] oder Grüner Pfeil im Programm 
 jetzt in GUI
+
 
 
 Ordnerstruktur
@@ -83,6 +86,7 @@ Load Coordinates = nch Auswahl Frame werden enthaltene detektierte Koordinaten g
 Save Database: Momentane imgs/Coordinates werden als .sql Datei in data/databases gespeichert
 	Name besteht aus erstem czi, Datum und Uhrzeit
 Load Database: Ebenjene .sql Datei mit Daten wird importiert. Koordinaten wieder nutzbar. 
+	
 
 Reset Databases (rot) = zum Entfernen der temporären Datenbank aus dem Zwischenspeicher, benötigt für Auswahl von Bildern und Koordinaten. Nach Pressen eines der beiden Knöpfe wird darunter 1 angezeigt. wenn beide '1' zeigen wird der Speicher gelöscht. Durch erneutes Drücken wird die darunter liegende 1 wieder zu 0.
 
@@ -106,6 +110,7 @@ Label-fenster: 'all' steht für alle aus dem Modell gelesenen
 Confidence in %: Ab welcher Sicherheit der YOLO-Überprüfung ein detektierter Punkt auch in das Verzeichnis/Datenbank/xlsx permanent eingetragen wird
 Radius in px: Bereich um detektierten Punk aus welchem der Grau-Mittelwert gebildet und dann eingetragen wird
 Timespan: Für Eintragen in xlsx und Diagramm sehen in 'Look at images - single area'
+Rating of event: Kann bereits eingetragene Punkte filtern. Weiterhin erst Image auszuwählen.
 Shown Img Size: Größe der Nahaufnahmen im Fenster von Look at images
 
 
@@ -127,6 +132,175 @@ Current yolo model = Current yolo model
 
 
 
-
+Zum Stoppen: in Spyder u.r. rotes Stopp-Viereck
 
 Bei der Meldung 'Antwortet nicht' immer warten. Größere Funktionen brauchen länger.
+
+
+für neue db
+erst main part Single czi/czi to timeseries
+czi auswählen (gggf unter Browse czis)
+dann Current database gewünschten Dateinamen eingeben. muss zusammenhängend sein
+dann Start, wird am Ende gespeichert
+
+Für alte db
+erst Main part, dort czi, dann Load database
+	in Main part wird andere db ausgewählt
+
+
+
+
+Standardablauf neues czi
+
+czi-Datei in Ordner YOLO-Mitosis/data/czi_data platzieren
+
+öffnen terminal
+docker compose up -d
+docker compose up -d
+
+öffnen Spyder
+gui.py
+Programm ausführen (Startpfeil oder F5)
+
+in GUI
+o.l.
+Main part: single czi
+	czi auswählen
+Sub-function: czi to timeseries (bereits Vorauswahl)
+Load database wenn zu vorheriger zugefügt werden soll
+beide roten Reset wenn sicher neue angelegt werden soll (alte kann noch im Zwischenspeicher sein)
+
+o.r. auswahl einzelner Parameter
+Reference channel: Sichtbare Prozesse
+Leak channel: erwartete Reaktionen
+	o.l. Grün 'Display channels' zum kontrollieren welcher Kanal welcher ist
+
+YOLO Model Browse models: Vorgefertigte Detektionsschablone auswählbar
+Label werden von model übernommen, können aber angepasst werden für z.B. nur 1 Event detektieren
+Class labels: Eingabe des gesuchten labels, press Enter
+
+Confidence in %: ab welcher Sicherheit der Schablone entsprechend die im CZI detektierten Events in die Datenbank aufgenommen werden. Variiert bei verschiedenen Aufnahmearten
+
+Radius in px: Aus welchem Bereich der Mittelwert genommen wird um Ausreißer auf Aufnahmen nicht zu detektieren 
+
+u.l.
+Current database: Name unter dem die Datenbank gespeichert werden soll
+
+
+Bereit zum Start. Save unter Namen, mit angehängtem Datum, erfolgt automatisch zum Ende.
+Wenn gleiches czi erneut auf gleicher datenbank gespeichert wird wird überschrieben 
+
+
+zum Betrachten der in der Datenbank registrierten:
+
+o.l.
+Main part: Look at images
+	czi erneut auswählen
+Sub-function: für die Auswahl diagramlänge
+	Vorauswahl 'single area' oder 'timeseries point' zeigt auch Bild und Zeitdiagramm des Events
+		Zeitdiagramm = Mittelwert des Area in Radius um Mittelpunkt
+	timespan für single area auch einstellbar
+	Eine xlsx Datei mit den Zeitspannen wird erstellt
+
+Load database: auswahl der Datenbank nach der Auswahl des czi, database-name wird sonst überschrieben
+
+
+o.r. 
+
+timespan: länge des Diagramms bei single area
+Shown Img Size: Kantenlänge des Bildes vom detektierten Punkt bei single area
+
+
+u.r.
+press start
+
+
+häufige Probleme: mitosis als apoptosis erkannt
+
+
+Jetzt Ergebnisse anschaubar
+
+o.r.
+Main part: Look at Images
+czi auswählbar
+[Load images]
+Frame der Aufnahme auswählbar
+[Load Coordinates]
+In diesem Bild detektierte Punkte zur auswahl
+[Start]
+
+Jetzt werden immer beide Kanäle des Punktes und die Mittelwerte der Grauwerte angezeigt
+Navigation:
+Pfeil hoch/runter: In frame detektierte Punkte
+Pfeil vor/zurück: Zeitablauf des ausgewählten Punktes
+Bild hoch/runter: In anderem Bild detektierte Punkte (wie Auswahl eines anderen Frames im main-GUI)
+oben rechts ist die Aufnahme zu bewerten. Zehl eingeben, Enter und es wird gespeichert. Dies kann ggf dauern für die xlsx-Datei. Die Bewertung kann später wieder in der Suche genutzt werden. 
+Bei momentanem Stand jedoch lieber den Frame notieren. (Anzeige aller Punkte mit Frame ggf. später möglich)
+
+
+
+Erstellen neues model
+
+CZI in Ordner YOLO_Mitosis/data/czi_data
+
+in Terminal : 
+docker compose up -d
+docker compose up -d
+conda activate for_cuda_s61
+
+Tiles in GUI bauen mit 
+Main part : Single czi
+Sub-function : pic_split
+Reference channel : Zu speichender Kanal
+
+Ausgewähltes czi Kanal wird gespeichert in data/small_data/split_data/czi-name/einzelne_Bilder/tiles
+
+einzelne Tiles auswählen, 50% verlegen in Persönlicher Ordner/mydata/train, 25% verlegen in /mydata/val
+gleichzeitig kopieren in YOLO_Mitosis/data/yolo_models/yolo_train/dataset/images/ 
+(gleiche Aufteilung in train oder val)
+
+Trainiert wurde über label-studio, dafür in Terminal eingeben: 
+label-studio
+
+benötigt getrennte Projekte für train und val
+
+in Settings/Labeling Interface
+Labels hinzufügen
+
+
+dort in Settings/Cloud Storage
+
+Add Source Storage, Local Files, 
+in Schritt 2 Absolute local path eingeben : /home/czi_ukj/mydata/train 
+in Schritt 3 Import Method Files auswählen
+in Schritt 4 Save and Sync klicken
+
+wieder im Projekt: Label all Tasks, jetzt labeln
+
+wenn fertig in label studio: Export
+YOLO with Images
+zip-Datei in Ordner Downloads/
+Unterordner labels/
+
+vollständig kopieren in YOLO_Mitosis/data/yolo_models/yolo_trin/dataset/labels
+Aufteilung in train oder val
+
+images und labels sollten gleiche Anzahl, gleiche Benennung haben 
+
+zum erstellen der pt-Datei
+
+in Sub-Program coords.py
+F5 zum laden des Befehls
+voreingestellt sind epochs = 60 (aus Erfahrung gute anzahl)
+in Python-Terminal eingeben : create_model(data_path, epochs)
+
+erscheint in data/yolo_models/yolo_train_runs/train/weights/ als best.pt
+kopieren in data/yolo_models/, umbenennen
+
+ab jetzt aufrufbar im GUI [Browse models]
+
+
+input czi-detect
+
+
+
