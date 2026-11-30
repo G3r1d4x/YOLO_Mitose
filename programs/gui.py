@@ -88,6 +88,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         # self.curr_coords = None
         self.curr_point = None
         self.curr_confi = 33
+        self.curr_rate = 0
         # self.radius_now = 2
         # self.timespan_now = 7
         # self.filename = None
@@ -254,6 +255,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_radius = qwid.QSpinBox()
         self.curr_radius.setMaximum(99)
         self.curr_timespan = qwid.QSpinBox()
+        self.curr_rating = qwid.QSpinBox()
+        self.curr_rating.setMaximum(10)
         self.img_size = qwid.QSpinBox()
         self.img_size.setMaximum(2000)
 
@@ -297,9 +300,13 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.layoutOR.addWidget(timespan_input, 9, 0)
         self.layoutOR.addWidget(self.curr_timespan, 9, 1)
         
+        rate_input = qwid.QLabel('Rating of event :')
+        self.layoutOR.addWidget(rate_input, 10, 0)
+        self.layoutOR.addWidget(self.curr_rating, 10, 1)
+        
         imgsize_input = qwid.QLabel('Shown Img Size :')
-        self.layoutOR.addWidget(imgsize_input, 10, 0)
-        self.layoutOR.addWidget(self.img_size, 10, 1)
+        self.layoutOR.addWidget(imgsize_input, 11, 0)
+        self.layoutOR.addWidget(self.img_size, 11, 1)
 
         self.layoutbase.addLayout(self.layoutOR, 0, 1)
 
@@ -390,6 +397,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_confi.setValue(33)
         self.curr_radius.setValue(5)
         self.curr_timespan.setValue(7)
+        self.curr_rating.setValue(0)
         self.img_size.setValue(100)
         self.display_date.setValue(int(self.curr_date))
 
@@ -515,7 +523,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
     def load_coords(self):
         self.get_img_id_read()
-        self.coord_list = db.coords_from_image(self.curr_img_id_read)
+        self.curr_rate = self.curr_rating.text()
+        self.coord_list = db.points_good_img(self.curr_img_id_read, self.curr_rate)
         self.img_id_display.setText(str(self.curr_img_id_read))
         self.func_point_list.clear()
         for c in self.coord_list:
@@ -832,9 +841,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.plot_ur = fig.add_subplot(2, 2, 4)
         
         # Rating input
-        
-        self.curr_rate = 0
-        
+
         rate_text = plt.axes((0.86, 0.65, 0.025, 0.05))
         rate_text.set_axis_off()    
         rate_text.text(0.2, 0.4, 'Rate : ', size = 'x-large')
