@@ -878,6 +878,8 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     read_areas.timespan_czi(img_list_read, img_id_list_read, radius, timespan, class_labels, czi_name, 'read' , read_channel, today)
     read_areas.timespan_czi(img_list_look, img_id_list_read, radius, timespan, class_labels, czi_name, 'look' , read_channel, today)        
     
+    
+    
     print('saved ', czi_name)
     # db.all_db_csv(data_path)
     return(timeseries_look)
