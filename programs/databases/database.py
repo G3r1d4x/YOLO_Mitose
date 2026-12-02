@@ -183,7 +183,7 @@ def new_czi(czi_name, czi_here):
     	czi_name VARCHAR(255) UNIQUE,
     	num_channels INT,
     	num_slides INT,
-        duration FLOAT,
+    duration FLOAT,
     	size_x INT,
     	size_y INT,
     	px_dist_x FLOAT,
@@ -232,6 +232,12 @@ def look_czis_list():
     
 def return_czis_list():
     cur.execute("SELECT * FROM czis ORDER BY czi_id ASC")
+    result = cur.fetchall()
+    return(result)
+    conn.commit()
+    
+def return_czis_names():
+    cur.execute("SELECT czi_name FROM czis ORDER BY czi_id ASC")
     result = cur.fetchall()
     return(result)
     conn.commit()
@@ -812,13 +818,24 @@ def points_by_type(label):
     return rows
     
 
-def type_of_point(coord, img_id):
+def type_of_coord(coord, img_id):
     query = """
         SELECT point_type
         FROM points 
         WHERE xp = %s AND yp = %s AND img_id = %s;
     """
     cur.execute(query, (int(coord[0]), int(coord[1]), int(img_id)))
+    result = cur.fetchall()[0][0]
+    conn.commit()
+    return result
+
+def type_of_point(point_id):
+    query = """
+        SELECT point_type
+        FROM points 
+        WHERE point_id = %s;
+    """
+    cur.execute(query, (point_id,))
     result = cur.fetchall()[0][0]
     conn.commit()
     return result
@@ -846,7 +863,7 @@ def confi_of_point(coord, img_id):
     conn.commit()
     return(confi)
     
-def rating_of_point(coord, img_id):
+def rating_of_coord(coord, img_id):
     query = """
             SELECT rating
             FROM points
@@ -856,6 +873,17 @@ def rating_of_point(coord, img_id):
     rate = cur.fetchall()[0][0]
     conn.commit()
     return(rate)
+
+def rating_of_point(point_id):
+    query = """
+        SELECT rating
+        FROM points 
+        WHERE point_id = %s;
+    """
+    cur.execute(query, (point_id,))
+    result = cur.fetchall()[0][0]
+    conn.commit()
+    return result
 
 def points_if_confi(czi_name, confi, read_channel):
     confi = confi/100
@@ -924,21 +952,21 @@ def img_id_of_event(coord, czi_name):
 
 
 def points_for_list(czi_name):
-    query = """SELECT point_type, confidence 
-                FROM points
-                WHERE czi_name = %s """
-    cur.execute(query, (czi_name,))
-    ids = cur.fetchall()
-    query = """SELECT xp, yp 
-                FROM points
-                WHERE czi_name = %s"""
-    cur.execute(query, (czi_name,))
-    coordis = cur.fetchall()
     query = """SELECT timepoint 
                 FROM points
                 WHERE czi_name = %s"""
     cur.execute(query, (czi_name,))
     times = cur.fetchall()
+    query = """SELECT xp, yp 
+                FROM points
+                WHERE czi_name = %s"""
+    cur.execute(query, (czi_name,))
+    coordis = cur.fetchall()
+    query = """SELECT point_type, confidence 
+                FROM points
+                WHERE czi_name = %s """
+    cur.execute(query, (czi_name,))
+    ids = cur.fetchall()
     query = """SELECT rating 
                 FROM points
                 WHERE czi_name = %s"""
@@ -952,7 +980,7 @@ def points_for_list(czi_name):
     
     all_points = []
     for i in range(len(ids)):
-        full_point = list(times[i]) + list([x_coords[i]]) + list([y_coords[i]]) + list(ids[i]) + list(rates[i])
+        full_point = [czi_name] + list(times[i]) + list([x_coords[i]]) + list([y_coords[i]]) + list(ids[i]) + list(rates[i])
         all_points.append(list(full_point))
     return(all_points)
 
@@ -961,7 +989,7 @@ def look_points_list():
     cur.execute("SELECT * FROM points")
     result = cur.fetchall()
     conn.commit()
-    print('id, type, x, y, img_id, time, model, confidence, usable')
+    print('id, type, x, y, img_id, time, model, confidence, rating')
     for row in result:
         print(row)
         
@@ -1117,7 +1145,7 @@ def new_czi_gui(czi_name, czi_here, conn_here, cur_here):
     	czi_name VARCHAR(255) UNIQUE,
     	num_channels INT,
     	num_slides INT,
-        duration FLOAT,
+    duration FLOAT,
     	size_x INT,
     	size_y INT,
     	px_dist_x FLOAT,
