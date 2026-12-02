@@ -528,7 +528,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.img_id_display.setText(str(self.curr_img_id_read))
         self.func_point_list.clear()
         for c in self.coord_list:
-            point_here = str(c) + ' , ' + str(db.type_of_point(c, self.curr_img_id_read))
+            point_here = str(c) + ' , ' + str(db.type_of_coord(c, self.curr_img_id_read))
             self.func_point_list.addItem(str(point_here), userData = c)
         try:
             self.func_point_list.activated.disconnect(self.load_curr_coords)
@@ -547,23 +547,65 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
     #         print(row)
     
     
-    def save_rating_csv(self, rating):
+    # def save_rating_csv(self, rating, point_id):
         
-        csv_name = str(data_path/('timeseries/timeseries_' + self.curr_czi[:-4] + '_' + self.display_date.text() + '.xlsx'))
+    #     ids = [ws_info.cell(row=i, column = 1).value for i in range(1, ws_info.max_row+1)]
+    #     index_id = ids.index(point_id)
         
-        wb = openpyxl.load_workbook(csv_name)
-        ws_info = wb['info']
+ 
+    def save_data(self):
+        # database
+        db.dump_db(db_name, self.database_display.text(), self.curr_confi.text(), self.curr_radius.value())
+        # xlsx
+        csv_name = str(data_path/('timeseries/timeseries_' + self.database_display.text() + '.xlsx'))# self.curr_czi[:-4] + '_' + self.display_date.text() + '.xlsx'))
         
-        ids = [ws_info.cell(row=i, column = 1).value for i in range(1, ws_info.max_row+1)]
-        index_id = ids.index(self.point_id)
+        try:
+            wb = openpyxl.load_workbook(csv_name)
+            ws_info = wb['info']
+            for c in db.return_czis_names():
+                czi_name = c[0]
+                points = db.get_csv_point_list(czi_name)    # list point_ids
+                for p in points:
+                    r = db.rating_of_point(p)
+                    if r != 0:
+                        ws_info.cell(row=p+1, column=8, value = int(r))
         
-        ws_info.cell(row=index_id+1, column=7, value = int(rating))
+        except FileNotFoundError:
+            # slide_types = ['info', 'channel_read', 'channel_look']
+            # wb = openpyxl.Workbook()
+            # wb.remove(wb.active)
+            # for c in db.return_czis_names():
+            #     czi_name = c[0]
+            
+            #     point_id_list = db.get_csv_point_list(czi_name)
+            #     for slide_name in slide_types:
+            #         if slide_name == 'info': 
+            #             ws_info = wb.create_sheet(slide_name)
+            #             ws_info.append(['point id', 'frame', 'coord x','y', 'type', 'confidence', 'rating'])
+            #             point_list = db.points_for_list(czi_name)
+            #             for point_id, point in zip(point_id_list, point_list):
+            #                 ws_info.append([point_id] + point)
+                    
+            #         elif slide_name == 'channel_read': 
+            #             ws_read = wb.create_sheet(slide_name)
+            #             ws_read.append(['point id', 'coord x','y', 'grey values'])
+            #             for point_id, row in zip(point_id_list, db.series_from_channel(czi_name, self.curr_read_channel)):
+            #                 coord = db.coords_of_point(point_id)
+            #                 german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
+            #                 ws_read.append([point_id, coord[0] , coord[1]] + german_row)
+                        
+            #         elif slide_name == 'channel_look': 
+            #             ws_look = wb.create_sheet(slide_name)
+            #             ws_look.append(['point id', 'coord x','y', 'grey values'])
+            #             for point_id, row in zip(point_id_list, db.series_from_channel(czi_name, self.curr_look_channel)):
+            #                 coord = db.coords_of_point(point_id)
+            #                 german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
+            #                 ws_look.append([point_id, coord[0] , coord[1]] + german_row)
+            print('No database with this name')
+            return
         wb.save(csv_name)
 
-
-    def save_data(self):
-        db.dump_db(db_name, self.database_display.text(), self.curr_confi.text(), self.curr_radius.value())
- 
+        
 
     def load_data(self):
         self.sql_path, _ = qwid.QFileDialog.getOpenFileName(self, 'Select database', str(data_path/'databases/'))
@@ -597,7 +639,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         self.reset_checkbox_2.setText(str(self.reset_check_2))
         if self.reset_check_1 == 1 and self.reset_check_2 == 1:
-            db.close_db(db_name, self.database_display.text())
+            db.close_db(db_name, self.database_display.text(), self.curr_confi.text(), self.curr_radius.value())
             self.reset_check_1 = 0
             self.reset_check_2 = 0
             self.reset_checkbox_1.setText(str(self.reset_check_1))
@@ -642,7 +684,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         self.curr_point = self.coord_list[self.curr_ind]
         self.point_id = db.get_point_id(self.curr_point, self.curr_img_id_read)
-        self.point_type = db.type_of_point(self.curr_point, self.curr_img_id_read)
+        self.point_type = db.type_of_coord(self.curr_point, self.curr_img_id_read)
         self.point_confi = db.confi_of_point(self.curr_point, self.curr_img_id_read)
         
         self.show_timepoint(self.curr_point)
@@ -654,7 +696,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         self.curr_point = self.coord_list[self.curr_ind]
         self.point_id = db.get_point_id(self.curr_point, self.curr_img_id_read)
-        self.point_type = db.type_of_point(self.curr_point, self.curr_img_id_read)
+        self.point_type = db.type_of_coord(self.curr_point, self.curr_img_id_read)
         self.point_confi = db.confi_of_point(self.curr_point, self.curr_img_id_read)
         
         self.show_timepoint(self.curr_point)
@@ -666,7 +708,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_ind = 0
         self.curr_point = self.coord_list[self.curr_ind]
         self.point_id = db.get_point_id(self.curr_point, self.curr_img_id_read)
-        self.point_type = db.type_of_point(self.curr_point, self.curr_img_id_read)
+        self.point_type = db.type_of_coord(self.curr_point, self.curr_img_id_read)
         self.point_confi = db.confi_of_point(self.curr_point, self.curr_img_id_read)
         self.timepoint = db.time_of_event(self.curr_point, self.curr_czi)
         
@@ -679,7 +721,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_ind = 0
         self.curr_point = self.coord_list[self.curr_ind]
         self.point_id = db.get_point_id(self.curr_point, self.curr_img_id_read)
-        self.point_type = db.type_of_point(self.curr_point, self.curr_img_id_read)
+        self.point_type = db.type_of_coord(self.curr_point, self.curr_img_id_read)
         self.point_confi = db.confi_of_point(self.curr_point, self.curr_img_id_read)
         self.timepoint = db.time_of_event(self.curr_point, self.curr_czi)
         
@@ -687,7 +729,6 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
     def rate_point(self, rating): 
         db.set_point_rating(int(self.point_id), int(rating))
-        self.save_rating_csv(int(rating))
         
 
     def compare_channels(self):
@@ -740,7 +781,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         point_arr = imgarr_clipped[y_min:y_max , x_min:x_max]
         
-        point_type = db.type_of_point(coord, self.curr_img_id_read)
+        point_type = db.type_of_coord(coord, self.curr_img_id_read)
         point_title = str('channel ' + str(channel) + ' , ' + str(coord) + ' , ' + point_type)
         
         return([point_title, point_arr])
@@ -790,8 +831,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         # here empty TextBox from before
 
-        self.curr_rate = db.rating_of_point(coord, self.curr_img_id_read)
-        self.rate_input.set_val(self.curr_rate)
+        self.curr_rate = db.rating_of_coord(coord, self.curr_img_id_read)
+        self.rate_val.set_val(self.curr_rate)
         
         plt.sca(self.plot_ul)
         read_areas.plot_timespan(self.timepoint, times, area_in_time_look, coord, int(self.curr_look_channel))
@@ -803,6 +844,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         self.plots.canvas.draw_idle()
         self.plots.canvas.flush_events()
+        gc.collect()
 
     
     def plot_full_coord(self):
@@ -812,7 +854,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         coord = self.curr_point
         self.point_id = db.get_point_id(coord, self.curr_img_id_read)
         self.point_confi = db.confi_of_point(coord, self.curr_img_id_read)
-        self.point_type = db.type_of_point(coord, self.curr_img_id_read)
+        self.point_type = db.type_of_coord(coord, self.curr_img_id_read)
         self.timediff = int(self.curr_timespan.value()/2)
         
         # from gui
@@ -847,8 +889,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         rate_text.text(0.2, 0.4, 'Rate : ', size = 'x-large')
         
         self.rate_box = plt.axes((0.9, 0.65, 0.025, 0.05))
-        self.rate_input = TextBox(self.rate_box, '', textalignment='center', initial=self.curr_rate)
-        self.rate_input.on_submit(self.rate_point)
+        self.rate_val = TextBox(self.rate_box, '', textalignment='center', initial=db.rating_of_coord(coord, self.curr_img_id_read))
+        self.rate_val.on_submit(self.rate_point)
 
         rating_scale = plt.axes((0.925, 0.65, 0.025, 0.05))
         rating_scale.set_axis_off()
@@ -921,7 +963,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.timepoint = db.get_img_time(img_id_look)
         self.point_id = db.get_point_id(coord, img_id_read)
         self.point_confi = db.confi_of_point(coord, img_id_read)
-        self.point_type = db.type_of_point(coord, img_id_read)
+        self.point_type = db.type_of_coord(coord, img_id_read)
         
         czi_here = asczi.CziFile(str(self.czi_path))
         len_czi = czi_here.get_dims_shape()[0]['T'][1]
