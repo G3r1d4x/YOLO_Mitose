@@ -14,6 +14,7 @@ import numpy as np
 # import torch
 from openpyxl import Workbook
 import datetime
+import gc
 
 # create directories
 
@@ -822,7 +823,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
                 db.new_point(c[0], c[1], c[2], c[3], c[4], c[5])
                 coords_of_all.append(c)
             except mysql.connector.errors.IntegrityError:
-                print('already saved img ', i)
+                print('already saved point ', i)
                 i += 1
                 break
                 
@@ -850,12 +851,12 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
 
     # xlsx
     wb = Workbook()
-    wb.remove(wb.active)
+    wb.remove(wb.active)    # del 'Sheet'
     point_id_list = db.get_csv_point_list(czi_name)
     for slide_name in slide_types:
         if slide_name == 'info': 
             ws_info = wb.create_sheet(slide_name)
-            ws_info.append(['point id', 'frame', 'coord x','y', 'type', 'confidence', 'rating'])
+            ws_info.append(['point id', 'czi', 'frame', 'coord x','y', 'type', 'confidence', 'rating'])
             point_list = db.points_for_list(czi_name)
             for point_id, point in zip(point_id_list, point_list):
                 ws_info.append([point_id] + point)
@@ -881,7 +882,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     
     
     print('saved ', czi_name)
-    # db.all_db_csv(data_path)
+    gc.collect()
     return(timeseries_look)
 
 
