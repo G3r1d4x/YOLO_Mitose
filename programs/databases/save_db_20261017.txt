@@ -1,0 +1,176 @@
+db_host = '127.0.0.1'
+db_user = 'local_user'
+db_port = '3306'
+db_name = 'czi_imgs_tiles'
+
+x = 0
+while True:
+    try:
+        conn = mysql.connector.connect(
+            host = db_host,
+            user = db_user,
+            database = db_name,
+            autocommit=False,
+            connection_timeout=10,
+            use_pure=True)
+        
+        break
+    except Exception:
+        print('Loading ', end='')
+        for x in range(16):
+            print('#', end='')
+            time.sleep(5)    
+            if x == 15:
+                break
+            x += 1
+
+        
+    except mysql.connector.Error as e:
+        print(e)
+    
+cur = conn.cursor(buffered = True)
+atexit.register(lambda: (cur.close(), conn.close()))
+
+# to save database
+
+def dump_db(db_name):
+    date = datetime.today().strftime('%Y%m%d_%H%M%S')
+    
+    if '.czi' in db_name:
+        sql_name = db_name[:-4] + '_' + date
+    else:
+        sql_name = db_name + '_' + date
+    
+    (data_path / 'databases').mkdir(parents=True, exist_ok=True)
+    
+    dump_name = data_path/(f'databases/{sql_name}.sql')
+    
+    query = [
+            'mysqldump',
+            '-h', db_host, 
+            '-P', db_port, 
+            '--protocol=TCP',
+            '-u', db_user,
+            '--no-tablespaces',
+            '--result-file', str(dump_name),
+            db_name]
+    result = subprocess.run(query, 
+                            capture_output=True, 
+                            text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f'mysqldump failed: {result.stderr}')
+    
+    return dump_name
+
+# to read sql
+
+def load_db(dump_name):
+    with open(dump_name, 'r') as f:
+        result = subprocess.run(
+            ['mysql', '-h', db_host, '-P', db_port, '--protocol=TCP', '-u', db_user, db_name],
+            stdin=f,
+            capture_output=True,
+            text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f'mysql load failed: {result.stderr}')
+
+def connect_db():
+    conn = mysql.connector.connect(
+        	host = db_host,
+        user = db_user,
+        database = db_name,   # <-- this makes it the active database
+        autocommit=False,
+        connection_timeout=10,
+        use_pure=True)
+    cur = conn.cursor(buffered=True)
+    return conn, cur
+
+def recreate_db(target_db):
+    subprocess.run(
+        ['mysql', '-h', db_host, '-P', db_port, '--protocol=TCP', '-u', db_user,
+         '-e', f'DROP DATABASE IF EXISTS `{target_db}`; CREATE DATABASE `{target_db}`;'],
+        check=True)
+    
+def reload_db(dump_name):
+    global conn, cur
+    try:
+        cur.close()
+        conn.close()
+    except Exception:
+        pass
+    dump_path = data_path/(f'databases/{dump_name}.sql')
+    recreate_db(dump_name)
+    load_db(dump_path)
+    conn, cur = connect_db()
+    return conn, cur
+    
+    
+
+Error beim Laden von Inhalten
+
+def load_imgs(self):
+    437     self.img_name_list = []
+--> 438     img_list = db.img_names_by_czi(self.curr_czi, self.choose_read_channel.text())
+    439     for row in img_list:
+    440         self.img_name_list.append(row[0])
+
+File ~/Schreibtisch/YOLO_Mitosis/programs/databases/database.py:491, in img_names_by_czi(czi_name, read_channel)
+    485 def img_names_by_czi(czi_name, read_channel):
+    486     query = """
+    487         SELECT img_name
+    488         FROM images i
+    489         WHERE czi_name = %s AND channel = %s;
+    490     """
+--> 491     cur.execute(query, (czi_name, read_channel))
+    492     rows = list(cur.fetchall())         # list of tupels
+    493     rows.sort()                     # sorts by x
+
+File ~/miniconda3/envs/for_cuda_s61/lib/python3.12/site-packages/mysql/connector/cursor.py:551, in MySQLCursor.execute(self, operation, params, multi)
+    549 else:
+    550     try:
+--> 551         self._handle_result(self._connection.cmd_query(stmt))
+    552     except errors.InterfaceError:
+    553         if self._connection._have_next_result:  # pylint: disable=W0212
+
+File ~/miniconda3/envs/for_cuda_s61/lib/python3.12/site-packages/mysql/connector/connection.py:490, in MySQLConnection.cmd_query(self, query, raw, buffered, raw_as_string)
+    488 if not isinstance(query, bytes):
+    489     query = query.encode('utf-8')
+--> 490 result = self._handle_result(self._send_cmd(ServerCmd.QUERY, query))
+    492 if self._have_next_result:
+    493     raise errors.InterfaceError(
+    494         'Use cmd_query_iter for statements with multiple queries.')
+
+File ~/miniconda3/envs/for_cuda_s61/lib/python3.12/site-packages/mysql/connector/connection.py:395, in MySQLConnection._handle_result(self, packet)
+    393     return self._handle_eof(packet)
+    394 elif packet[4] == 255:
+--> 395     raise errors.get_exception(packet)
+    397 # We have a text result set
+    398 column_count = self._protocol.parse_column_count(packet)
+
+ProgrammingError: 1146 (42S02): Table 'czi_imgs_tiles.images' doesn't exist
+ERROR 1102 (42000) at line 1: Incorrect database name ''
+
+
+zum Port von docker in Terminal
+
+which mysql mysqldump
+/usr/bin/mysql
+/usr/bin/mysqldump
+
+docker ps
+CONTAINER ID   IMAGE       COMMAND                  CREATED       STATUS       PORTS     NAMES
+021ee1af5be7   mysql:8.4   "docker-entrypoint.s…"   6 hours ago   Up 6 hours             yolo_mitosis-mysql-1
+
+ss -ltnp | grep -i -E "mysql|maria|3306"
+LISTEN 0      151        127.0.0.1:3306       0.0.0.0:*                                      
+LISTEN 0      70         127.0.0.1:33060      0.0.0.0:*                     
+
+mysql -h localhost -u local_user czi_imgs_tiles -e "SELECT @@hostname, @@port, @@datadir; SHOW TABLES;"
+
++------------------+--------+-----------------+
+| @@hostname       | @@port | @@datadir       |
++------------------+--------+-----------------+
+| UKJ-CELSIUS-W570 |   3306 | /var/lib/mysql/ |
++------------------+--------+-----------------+
+
+
