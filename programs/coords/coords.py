@@ -3,7 +3,14 @@ import math
 import os
 import shutil
 from ultralytics import YOLO
+import sys
+from pathlib import Path
 
+root_path = Path('').resolve().parent.parent.parent.parent.parent.parent
+path = Path(__file__).resolve().parent.parent.parent
+sys.path.append(str(path))
+programs = path/'programs/'
+data_path = root_path/'mnt/mydrive/czi_detect/'
 epochs = 60
 #%% funcs
 
@@ -56,9 +63,9 @@ def to_val(label_path, v):
 def create_model(data_path, epochs):
     
     yolo_path = str(data_path/'yolo_models/yolo_train/dataset')
-    label_path = yolo_path + '/labels'
     img_path = yolo_path + '/images'
-
+    label_path = yolo_path + '/labels'
+    
     train_long = os.listdir((label_path + '/train'))
     val_long = os.listdir((label_path + '/val'))
     train = []
