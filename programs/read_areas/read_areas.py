@@ -8,7 +8,7 @@ import openpyxl
 root_path = Path('').resolve().parent.parent.parent.parent.parent
 path = Path(__file__).resolve().parent.parent#.parent
 programs = path/'programs/'
-data_path = root_path/'mnt/mydrive/czi_data/'
+data_path = root_path/'mnt/mydrive/czi_detect/'
 
 #%% functions
 
@@ -24,7 +24,7 @@ def read_area(coordis, radius, img):     # coords = [x, y] ; use img as variable
     while True:
         try:
             area = img[cymin:cymax, cxmin:cxmax]
-            values = area[mask]      # = in circle
+            values = area[mask]      # = array in circle
             return(values)
             break
             
@@ -49,7 +49,7 @@ def read_area(coordis, radius, img):     # coords = [x, y] ; use img as variable
             fill_y = should_y - area.shape[1]
             
             area_filled = np.pad(area, ((0, fill_x), (0, fill_y)), mode = 'constant', constant_values = np.mean(area))
-            values = area_filled[mask]      # = in circle
+            values = area_filled[mask]      # = array in circle
             return(values)
             break
 
@@ -207,7 +207,7 @@ def timespan_czi(img_list, img_id_list, radius, timespan, class_labels, czi_name
         for c in coords_in_img:
             try:
         		    id_read = db.img_id_by_channel_time(czi_name, read_channel, frame)
-        		    type_here = db.type_of_point(c, id_read)
+        		    type_here = db.type_of_coord(c, id_read)
         		    if type_here in class_labels:
         		        point_id = db.get_point_id(c, id_read)
         		        area_in_t = timespan_area(c, img_list, radius, frame, timespan, czi_name, channel_name, read_channel, date)
