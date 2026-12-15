@@ -22,7 +22,7 @@ root_path = Path('').resolve().parent.parent.parent.parent.parent
 path = Path(__file__).resolve().parent.parent#.parent
 sys.path.append(str(path))
 programs = path/'programs/'
-data_path = root_path/'mnt/mydrive/czi_data/'
+data_path = root_path/'mnt/mydrive/czi_detect/'
 
 # import own programs
 
@@ -210,7 +210,7 @@ def list_imgs(tiem, imgarr_all, czi_name, czi_id, channel):
     try:
         for t in range(tiem):
             img = imgarr_all[t]*42
-            img_name = ('pic_'+str(int(t+1)).zfill(4))
+            img_name = ('frame_'+str(int(t+1)).zfill(4))
             db.new_img(img_name, channel, t, czi_name, czi_id)
             img_here = tuple([czi_name, channel, img_name])
             img_id = db.get_img_id(img_here)
@@ -220,7 +220,7 @@ def list_imgs(tiem, imgarr_all, czi_name, czi_id, channel):
     except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError, IndexError, mysql.connector.errors.DatabaseError, mysql.connector.errors.InternalError):
         for t in range(tiem):
             img = imgarr_all[t]*10
-            img_name = ('pic_'+str(int(t+1)).zfill(4))
+            img_name = ('frame_'+str(int(t+1)).zfill(4))
             img_here = tuple([czi_name, channel, img_name])
             img_id = db.get_img_id(img_here)
             img_list.append(img)
@@ -652,7 +652,22 @@ def czi_to_coords_gui(data_path, czi_name, channel, confi, model, modelname):
         for c in range(len(img) - 1, 0, -1):       # c = any coord_pair
             if img[c][1][0] in range(img[c-1][1][0]-50,img[c-1][1][0]+50) and img[c][1][1] in range(img[c-1][1][1]-50,img[c-1][1][1]+50):
                 del(img[c])
+    
+    coords_of_all = []
+    
+    i = 1
+    for coordlist in coords_by_img:
+        for c in coordlist:
+            try:
+                db.new_point(c[0], c[1], c[2], c[3], c[4], c[5])
+                coords_of_all.append(c)
+            except mysql.connector.errors.IntegrityError:
+                print('already saved point ', i)
+                i += 1
+                break
                 
+    db.create_table_points()
+    
     return(coords_by_img)
     print('finished coords from', czi_name)
 
@@ -724,6 +739,21 @@ def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, mode
         for c in range(len(img) - 1, 0, -1):       # c = any coord_pair
             if img[c][0] in range(img[c-1][0]-50,img[c-1][0]+50) and img[c][1] in range(img[c-1][1]-50,img[c-1][1]+50):
                 del(img[c])
+    
+    coords_of_all = []
+    
+    i = 1
+    for coordlist in coords_by_img:
+        for c in coordlist:
+            try:
+                db.new_point(c[0], c[1], c[2], c[3], c[4], c[5])
+                coords_of_all.append(c)
+            except mysql.connector.errors.IntegrityError:
+                print('already saved point ', i)
+                i += 1
+                break
+                
+    db.create_table_points()
     
     print('finished coords from', czi_name)
     # other channel

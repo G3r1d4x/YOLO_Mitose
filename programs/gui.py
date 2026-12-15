@@ -24,7 +24,7 @@ root_path = Path('').resolve().parent.parent.parent.parent.parent
 path = Path(__file__).resolve().parent.parent#.parent
 sys.path.append(str(path))
 programs = path/'programs/'
-data_path = root_path/'mnt/mydrive/czi_data/'
+data_path = root_path/'mnt/mydrive/czi_detect/'
 db_name = 'czi_imgs_tiles'
 
 import programs.main as main
@@ -87,7 +87,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.tile_name_list = None
         # self.curr_coords = None
         self.curr_point = None
-        self.curr_confi = 33
+        self.curr_confi_min = 33
+        self.curr_confi_max = 100
         self.curr_rate = 0
         # self.radius_now = 2
         # self.timespan_now = 7
@@ -127,15 +128,14 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.func_data_list = qwid.QPushButton('Browse czis')      # open czi directory
         self.func_data_list.clicked.connect(self.browse_czi)
         
-        self.load_imgs_button = qwid.QPushButton('Load Images')
-        self.load_imgs_button.clicked.connect(self.load_imgs)
+        self.load_imgs_button = qwid.QPushButton('Load Images \n id, x, y, frame, type, confidence, rating')
+        # self.load_imgs_button.clicked.connect(self.load_imgs)
+        self.load_imgs_button.clicked.connect(self.load_events)
         
         # self.load_tiles_button = qwid.QPushButton('Load Tiles')
         # self.load_tiles_button.clicked.connect(self.load_tiles)
         
-        self.show_channels_button = qwid.QPushButton('Display channels')
-        self.show_channels_button.setStyleSheet('background-color: #90EE90')
-        self.show_channels_button.clicked.connect(self.compare_channels)
+
         
         self.show_img_button = qwid.QPushButton('Display reference Frame')
         self.show_img_button.setStyleSheet('background-color: #90EE90')
@@ -146,6 +146,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         
         self.func_img_list = qwid.QComboBox()
+        self.func_event_list = qwid.QComboBox()
         self.func_tile_list = qwid.QComboBox()
         self.func_point_list = qwid.QComboBox()
         self.choose_read_channel = qwid.QLineEdit()
@@ -169,13 +170,14 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.layoutOL.addWidget(data_text, 3, 0)
         self.layoutOL.addWidget(self.func_data_list, 3, 1)
         
-        self.layoutOL.addWidget(self.show_channels_button, 4, 1)
+        
         
         self.layoutOL.addWidget(self.load_imgs_button, 5, 1)
         
         img_text = qwid.QLabel('Frame :')
         self.layoutOL.addWidget(img_text, 6, 0)
-        self.layoutOL.addWidget(self.func_img_list, 6, 1)
+        # self.layoutOL.addWidget(self.func_img_list, 6, 1)
+        self.layoutOL.addWidget(self.func_event_list, 6, 1)
         
         # self.layoutOL.addWidget(self.load_tiles_button, 7, 1)
         
@@ -251,20 +253,29 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
         self.display_date = qwid.QSpinBox()
         self.display_date.setMaximum(29991231)
-        self.curr_confi = qwid.QSpinBox()
+        self.curr_confi_min = qwid.QSpinBox()
+        self.curr_confi_max = qwid.QSpinBox()
+        self.curr_confi_max.setMaximum(100)
         self.curr_radius = qwid.QSpinBox()
         self.curr_radius.setMaximum(99)
         self.curr_timespan = qwid.QSpinBox()
         self.curr_rating = qwid.QSpinBox()
-        self.curr_rating.setMaximum(10)
+        self.curr_rating.setMaximum(9)
         self.img_size = qwid.QSpinBox()
         self.img_size.setMaximum(2000)
 
         # input
         
         date_input_text = qwid.QLabel('Date in format YYYYMMDD')
-        self.layoutOR.addWidget(date_input_text, 1, 0)
-        self.layoutOR.addWidget(self.display_date, 1, 1)
+        self.layoutOR.addWidget(date_input_text, 0, 0)
+        self.layoutOR.addWidget(self.display_date, 0, 1)
+        
+        
+        self.show_channels_button = qwid.QPushButton('Display channels')
+        self.show_channels_button.setStyleSheet('background-color: #90EE90')
+        self.show_channels_button.clicked.connect(self.compare_channels)
+        self.layoutOR.addWidget(self.show_channels_button, 1, 1)
+        
         
         read_channel_text = qwid.QLabel('Reference channel :')
         self.layoutOR.addWidget(read_channel_text, 2, 0)
@@ -274,41 +285,41 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.layoutOR.addWidget(look_channel_text, 3, 0)
         self.layoutOR.addWidget(self.choose_look_channel, 3, 1)
         
-        
         model_name = qwid.QLabel('YOLO Model :')
         self.layoutOR.addWidget(model_name, 4, 0)
         self.layoutOR.addWidget(self.model, 4, 1)  
+
+        modelname_text = qwid.QLabel('Current yolo model : ')
+        self.layoutOR.addWidget(modelname_text, 5, 0)
+        self.modelname_display = qwid.QLineEdit()
+        self.modelname_display.setReadOnly(True)
+        self.layoutOR.addWidget(self.modelname_display, 5, 1)
         
 
         # input labels
         
         label_text = qwid.QLabel('Class labels :')
-        self.layoutOR.addWidget(label_text, 5, 0)
-        self.layoutOR.addWidget(self.new_label, 5, 1)
-        self.layoutOR.addWidget(self.del_labels, 6, 0)    
-        self.layoutOR.addWidget(self.display_labels, 6, 1)
+        self.layoutOR.addWidget(label_text, 6, 0)
+        self.layoutOR.addWidget(self.new_label, 6, 1)
+        self.layoutOR.addWidget(self.del_labels, 7, 0)    
+        self.layoutOR.addWidget(self.display_labels, 7, 1)
         
         confi_input = qwid.QLabel('Confidence in % :')
-        self.layoutOR.addWidget(confi_input, 7, 0)
-        self.layoutOR.addWidget(self.curr_confi, 7, 1)
+        self.layoutOR.addWidget(confi_input, 8, 0)
+        self.layoutOR.addWidget(self.curr_confi_min, 8, 1)
+        self.layoutOR.addWidget(self.curr_confi_max, 8, 2)
         
         radius_input = qwid.QLabel('Radius in px :')
-        self.layoutOR.addWidget(radius_input, 8, 0)
-        self.layoutOR.addWidget(self.curr_radius, 8, 1)
+        self.layoutOR.addWidget(radius_input, 9, 0)
+        self.layoutOR.addWidget(self.curr_radius, 9, 1)
         
-        timespan_input = qwid.QLabel('Timespan :')
-        self.layoutOR.addWidget(timespan_input, 9, 0)
-        self.layoutOR.addWidget(self.curr_timespan, 9, 1)
         
-        rate_input = qwid.QLabel('Rating of event :')
-        self.layoutOR.addWidget(rate_input, 10, 0)
-        self.layoutOR.addWidget(self.curr_rating, 10, 1)
         
-        imgsize_input = qwid.QLabel('Shown Img Size :')
-        self.layoutOR.addWidget(imgsize_input, 11, 0)
-        self.layoutOR.addWidget(self.img_size, 11, 1)
+        
+        
+        
+        
 
-        self.layoutbase.addLayout(self.layoutOR, 0, 1)
 
 
         # down left, log
@@ -335,18 +346,17 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
         # down right
         
-
-        database_text = qwid.QLabel('Current database : ')
-        self.layoutUR.addWidget(database_text, 0, 0)
-        self.database_display = qwid.QLineEdit()
-        # self.database_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.database_display, 0, 1)
-        
         filename_text = qwid.QLabel('Current czi : ')
-        self.layoutUR.addWidget(filename_text, 1, 0)
+        self.layoutUR.addWidget(filename_text, 0, 0)
         self.filename_display = qwid.QLineEdit()
         self.filename_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.filename_display, 1, 1)
+        self.layoutUR.addWidget(self.filename_display, 0, 1)
+
+        database_text = qwid.QLabel('Current database : ')
+        self.layoutUR.addWidget(database_text, 1, 0)
+        self.database_display = qwid.QLineEdit()
+        # self.database_display.setReadOnly(True)
+        self.layoutUR.addWidget(self.database_display, 1, 1)
         
         time_length_text = qwid.QLabel('Length czi : ')
         self.layoutUR.addWidget(time_length_text, 2, 0)
@@ -354,36 +364,46 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.time_length_display.setReadOnly(True)
         self.layoutUR.addWidget(self.time_length_display, 2, 1)
         
-        img_id_text = qwid.QLabel('Current Image ID : ')
-        self.layoutUR.addWidget(img_id_text, 3, 0)
-        self.img_id_display = qwid.QLineEdit()
-        self.img_id_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.img_id_display, 3, 1)
-        
         frame_text = qwid.QLabel('Current Frame : ')
-        self.layoutUR.addWidget(frame_text, 4, 0)
+        self.layoutUR.addWidget(frame_text, 3, 0)
         self.frame_display = qwid.QLineEdit()
         self.frame_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.frame_display, 4, 1)
+        self.layoutUR.addWidget(self.frame_display, 3, 1)
         
-        time_text = qwid.QLabel('Time in min : ')
-        self.layoutUR.addWidget(time_text, 5, 0)
-        self.time_display = qwid.QLineEdit()
-        self.time_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.time_display, 5, 1)
-                
-        modelname_text = qwid.QLabel('Current yolo model : ')
-        self.layoutUR.addWidget(modelname_text, 6, 0)
-        self.modelname_display = qwid.QLineEdit()
-        self.modelname_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.modelname_display, 6, 1)
+        img_id_text = qwid.QLabel('Current Frame ID : ')
+        self.layoutUR.addWidget(img_id_text, 4, 0)
+        self.img_id_display = qwid.QLineEdit()
+        self.img_id_display.setReadOnly(True)
+        self.layoutUR.addWidget(self.img_id_display, 4, 1)
+        
+        rate_input = qwid.QLabel('Rating of Event :')
+        self.layoutUR.addWidget(rate_input, 5, 0)
+        self.layoutUR.addWidget(self.curr_rating, 5, 1)        
+        
+        label_text = qwid.QLabel('Class labels :')      # replace rating 
+        self.layoutOR.addWidget(label_text, 6, 0)
+        self.layoutOR.addWidget(self.new_label, 6, 1)
+        self.layoutOR.addWidget(self.del_labels, 7, 0)    
+        self.layoutOR.addWidget(self.display_labels, 7, 1)
+        
+        timespan_input = qwid.QLabel('Timespan :')
+        self.layoutUR.addWidget(timespan_input, 6, 0)
+        self.layoutUR.addWidget(self.curr_timespan, 6, 1)
+        
+        imgsize_input = qwid.QLabel('Shown Img Size :')
+        self.layoutUR.addWidget(imgsize_input, 7, 0)
+        self.layoutUR.addWidget(self.img_size, 7, 1)
+
+        self.layoutbase.addLayout(self.layoutOR, 0, 1)
+        
+
 
         self.start_button = qwid.QPushButton('Start')      # open czi directory
         self.start_button.setFixedHeight(75)
         self.start_button.setFixedWidth(420)
         self.start_button.setStyleSheet('background-color: #90EE90')
         self.start_button.clicked.connect(self.start_chosen)
-        self.layoutUR.addWidget(self.start_button, 7, 1)
+        self.layoutUR.addWidget(self.start_button, 8, 1)
         
         self.layoutbase.addLayout(self.layoutUR, 1, 1)
         
@@ -394,7 +414,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.display_labels.addItem('apoptosis')
         self.display_labels.addItem('mitosis')
         self.modelname_display.setText('model_final.pt')
-        self.curr_confi.setValue(33)
+        self.curr_confi_min.setValue(33)
+        self.curr_confi_max.setValue(100)
         self.curr_radius.setValue(5)
         self.curr_timespan.setValue(7)
         self.curr_rating.setValue(0)
@@ -452,48 +473,109 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             czi_here = asczi.CziFile(str(self.full_path))
             time_czi = czi_here.get_dims_shape()[0]['T'][1]
             self.time_length_display.setText(str(time_czi))
+            # self.coord_list = db.coords_from_czi(self.curr_czi)
             # self.func_data_list.clicked.connect(self.compare_channels)
+            # self.load_events()
             
 
     def load_imgs(self):
+        # print('load_imgs')
         self.img_name_list = []
-        img_list = db.img_names_by_czi(self.curr_czi, self.choose_read_channel.text())
-        for row in img_list:
-            self.img_name_list.append(row[0])
-        self.func_img_list.clear()
-        self.func_tile_list.clear()
-        self.func_point_list.clear()
-        self.func_img_list.addItems(self.img_name_list)
+        img_list = db.points_for_list(self.curr_czi)
         try:
+            for row in img_list:
+                self.img_name_list.append(row[0])
+            self.func_img_list.clear()
+            self.func_tile_list.clear()
+            self.func_point_list.clear()
+            self.func_img_list.addItems(self.img_name_list)
             self.func_img_list.activated.disconnect(self.load_curr_img)
         except TypeError:
             pass
         self.func_img_list.activated.connect(self.load_curr_img)
         
         
+        
     def load_curr_img(self):    
+        print('loads curr img')
         self.curr_img = self.func_img_list.currentText()
         img_tuple = tuple([self.curr_czi, self.choose_read_channel.text(), self.curr_img])
         self.curr_img_id_read = db.get_img_id(img_tuple)
         id_in_czi = float(db.get_img_time(self.curr_img_id_read))
-        frame_time = float(db.czi_frametime(self.curr_czi))
-        self.curr_time = float(id_in_czi * frame_time)      # from metadata
+        # frame_time = float(db.czi_frametime(self.curr_czi))
+        # self.curr_time = float(id_in_czi * frame_time)
         self.img_id_display.setText(str(self.curr_img_id_read))
         self.frame_display.setText(str(int(id_in_czi)))
-        self.time_display.setText(str(self.curr_time))
+        # self.time_display.setText(str(self.curr_time))
+        # print('in load_curr_img')
         print(self.curr_img)
         
 
     def get_img_id_read(self):
-        self.curr_img = self.func_img_list.currentText()
+        # self.curr_img = self.func_img_list.currentText()
         img_tuple = tuple([self.curr_czi, self.choose_read_channel.text(), self.curr_img])
         self.curr_img_id_read = db.get_img_id(img_tuple)
-        return(self.curr_img_id_read)
+        # return(self.curr_img_id_read)
 
     def get_img_id_look(self):
-        self.curr_img = self.func_img_list.currentText()
+        # self.curr_img = self.func_img_list.currentText()
         img_tuple = tuple([self.curr_czi, self.choose_look_channel.text(), self.curr_img])
         self.curr_img_id_look = db.get_img_id(img_tuple)
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+    def load_events(self):
+        self.event_name_list = []
+        event_ids, self.event_list = db.points_for_event(self.curr_czi)
+        for l in self.event_list:
+            self.event_name_list.append(str(l)[1:-1])
+        # try:
+        self.func_event_list.clear()
+        self.func_event_list.addItems(self.event_name_list)
+        try:
+            self.func_event_list.activated.disconnect(self.load_curr_event)
+        except TypeError:
+            pass
+        self.func_event_list.activated.connect(self.load_curr_event)
+        
+        
+    def load_curr_event(self):
+        self.curr_event = self.func_event_list.currentText()
+        point_text = self.func_event_list.currentText()
+        # img_id = str(point_text.split(',')[3])
+        self.curr_ind = int(point_text.split(',')[0])
+        self.coord = [int(point_text.split(',')[1]), int(point_text.split(',')[2])]
+        self.curr_point = self.coord
+        frame_name = point_text.split(', ')[3]
+        self.curr_img = 'frame_' + str(frame_name.zfill(4))
+        self.timepoint = int(frame_name)
+        # img_tuple = tuple([self.curr_czi, int(self.choose_read_channel.text()), self.curr_img])
+        # print(img_tuple)
+        self.get_img_id_read
+        self.get_img_id_look
+        # id_in_czi = float(db.get_img_time(self.curr_img_id_read))
+        # frame_time = float(db.czi_frametime(self.curr_czi))
+        # self.curr_time = float(id_in_czi * frame_time)      # from metadata
+        # self.img_id_display.setText(str(self.curr_img_id_read))
+        # self.frame_display.setText(str(int(id_in_czi)))
+        # self.time_display.setText(str(self.curr_time))
+     
+        
+        
+        
+        
+        
+        
+        
         
 
     def load_tiles(self):
@@ -530,10 +612,9 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         for c in self.coord_list:
             point_here = str(c) + ' , ' + str(db.type_of_coord(c, self.curr_img_id_read))
             self.func_point_list.addItem(str(point_here), userData = c)
-        try:
             self.func_point_list.activated.disconnect(self.load_curr_coords)
-        except TypeError:
-            pass
+        # except TypeError:
+        #     pass
         self.func_point_list.activated.connect(self.load_curr_coords)
 
     def load_curr_coords(self):    
@@ -555,7 +636,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
  
     def save_data(self):
         # database
-        db.dump_db(db_name, self.database_display.text(), self.curr_confi.text(), self.curr_radius.value())
+        db.dump_db(db_name, self.database_display.text(), self.curr_confi_min.text(), self.curr_radius.value())
         # xlsx
         csv_name = str(data_path/('timeseries/timeseries_' + self.database_display.text() + '.xlsx'))# self.curr_czi[:-4] + '_' + self.display_date.text() + '.xlsx'))
         
@@ -571,37 +652,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
                         ws_info.cell(row=p+1, column=8, value = int(r))
         
         except FileNotFoundError:
-            # slide_types = ['info', 'channel_read', 'channel_look']
-            # wb = openpyxl.Workbook()
-            # wb.remove(wb.active)
-            # for c in db.return_czis_names():
-            #     czi_name = c[0]
-            
-            #     point_id_list = db.get_csv_point_list(czi_name)
-            #     for slide_name in slide_types:
-            #         if slide_name == 'info': 
-            #             ws_info = wb.create_sheet(slide_name)
-            #             ws_info.append(['point id', 'frame', 'coord x','y', 'type', 'confidence', 'rating'])
-            #             point_list = db.points_for_list(czi_name)
-            #             for point_id, point in zip(point_id_list, point_list):
-            #                 ws_info.append([point_id] + point)
-                    
-            #         elif slide_name == 'channel_read': 
-            #             ws_read = wb.create_sheet(slide_name)
-            #             ws_read.append(['point id', 'coord x','y', 'grey values'])
-            #             for point_id, row in zip(point_id_list, db.series_from_channel(czi_name, self.curr_read_channel)):
-            #                 coord = db.coords_of_point(point_id)
-            #                 german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
-            #                 ws_read.append([point_id, coord[0] , coord[1]] + german_row)
-                        
-            #         elif slide_name == 'channel_look': 
-            #             ws_look = wb.create_sheet(slide_name)
-            #             ws_look.append(['point id', 'coord x','y', 'grey values'])
-            #             for point_id, row in zip(point_id_list, db.series_from_channel(czi_name, self.curr_look_channel)):
-            #                 coord = db.coords_of_point(point_id)
-            #                 german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
-            #                 ws_look.append([point_id, coord[0] , coord[1]] + german_row)
             print('No database with this name')
+            return
+        except TypeError:
+            print('No database')
             return
         wb.save(csv_name)
 
@@ -623,7 +677,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         self.reset_checkbox_1.setText(str(self.reset_check_1))
         if self.reset_check_1 == 1 and self.reset_check_2 == 1:
-            db.close_db(db_name, self.database_display.text(), self.curr_confi.text(), self.curr_radius.value())
+            db.close_db(db_name, self.database_display.text(), self.curr_confi_min.text(), self.curr_radius.value())
             self.reset_check_1 = 0
             self.reset_check_2 = 0
             self.reset_checkbox_1.setText(str(self.reset_check_1))
@@ -639,7 +693,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         self.reset_checkbox_2.setText(str(self.reset_check_2))
         if self.reset_check_1 == 1 and self.reset_check_2 == 1:
-            db.close_db(db_name, self.database_display.text(), self.curr_confi.text(), self.curr_radius.value())
+            db.close_db(db_name, self.database_display.text(), self.curr_confi_min.text(), self.curr_radius.value())
             self.reset_check_1 = 0
             self.reset_check_2 = 0
             self.reset_checkbox_1.setText(str(self.reset_check_1))
@@ -680,9 +734,13 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
     def prev_coord(self):
         self.curr_ind -= 1
         if self.curr_ind == -1:
-            self.curr_ind = len(self.coord_list)-1
+            self.curr_ind = len(self.event_list)-1
+
+        point_text = self.event_list[self.curr_ind]
+        self.curr_point = [int(point_text[1]), int(point_text[2])]
         
-        self.curr_point = self.coord_list[self.curr_ind]
+        self.curr_img_id_read = db.img_id_of_event(self.curr_point, self.curr_czi)
+        
         self.point_id = db.get_point_id(self.curr_point, self.curr_img_id_read)
         self.point_type = db.type_of_coord(self.curr_point, self.curr_img_id_read)
         self.point_confi = db.confi_of_point(self.curr_point, self.curr_img_id_read)
@@ -691,10 +749,14 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
     def next_coord(self):
         self.curr_ind += 1
-        if self.curr_ind == len(self.coord_list):
+        if self.curr_ind == len(self.event_list):
             self.curr_ind = 0
+
+        point_text = self.event_list[self.curr_ind]
+        self.curr_point = [int(point_text[1]), int(point_text[2])]
         
-        self.curr_point = self.coord_list[self.curr_ind]
+        self.curr_img_id_read = db.img_id_of_event(self.curr_point, self.curr_czi)
+
         self.point_id = db.get_point_id(self.curr_point, self.curr_img_id_read)
         self.point_type = db.type_of_coord(self.curr_point, self.curr_img_id_read)
         self.point_confi = db.confi_of_point(self.curr_point, self.curr_img_id_read)
@@ -742,12 +804,12 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
     
     def show_img(self):
         self.set_channels()
-        self.timepoint = db.get_img_time(self.curr_img_id_read)
+        # self.timepoint = db.get_img_time(self.curr_img_id_read)
 
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
         
-        imgarr_all = czi_part[0, 0, :, (self.curr_read_channel-1), 0, :, ]
+        imgarr_all = czi_part[0, 0, :, (int(self.curr_read_channel)-1), 0, :, ]
         imgarr_rgb = rgb_split.rgb_split_solo(imgarr_all, self.timepoint)
 
         imgarr_rgb = imgarr_rgb.astype(np.float32)
@@ -755,7 +817,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         imgarr_rgb_clipped = np.clip((imgarr_rgb - vmin) / (vmax - vmin), 0, 1)
 
         plt.figure(figsize=(25, 10))
-        plt.title('channel ' + str(self.curr_read_channel) + ' , ' + self.curr_img)
+        plt.title('channel ' + str(self.curr_read_channel) + ' , image ' + self.curr_img)
         plt.imshow(imgarr_rgb_clipped)
         
         return
@@ -781,8 +843,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         point_arr = imgarr_clipped[y_min:y_max , x_min:x_max]
         
-        point_type = db.type_of_coord(coord, self.curr_img_id_read)
-        point_title = str('channel ' + str(channel) + ' , ' + str(coord) + ' , ' + point_type)
+        # point_type = db.type_of_coord(coord, self.curr_img_id_read)
+        point_title = str('channel ' + str(channel) + ' , ' + str(coord) + ' , ' + self.point_type)
         
         return([point_title, point_arr])
     
@@ -840,7 +902,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         plt.sca(self.plot_ur)
         read_areas.plot_timespan(self.timepoint, times, area_in_time_read, coord, int(self.curr_read_channel))
         
-        self.title_obj.set_text(self.curr_czi + '\n frame ' + str(self.timepoint) + ' , ' + str(coord) + ' , point id ' + str(self.point_id) + '\n' + self.point_type + ' , ' + str(self.point_confi) + '% confidence')
+        self.title_obj.set_text(self.curr_czi + '\n frame ' + str(self.timepoint) + ' , ' + str(coord) + ' , point id ' + str(self.point_id) + '\n found in frame : ' + str(db.time_of_point(self.point_id)) + '\n' + self.point_type + ' , ' + str(int(self.point_confi*100)) + '% confidence')
         
         self.plots.canvas.draw_idle()
         self.plots.canvas.flush_events()
@@ -851,7 +913,9 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.set_channels()
         self.get_img_id_read()
         self.get_img_id_look()
-        coord = self.curr_point
+        # coord = self.curr_point
+        point_text = self.func_event_list.currentText()
+        coord = [int(point_text.split(',')[1]), int(point_text.split(',')[2])]
         self.point_id = db.get_point_id(coord, self.curr_img_id_read)
         self.point_confi = db.confi_of_point(coord, self.curr_img_id_read)
         self.point_type = db.type_of_coord(coord, self.curr_img_id_read)
@@ -890,7 +954,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         self.rate_box = plt.axes((0.9, 0.65, 0.025, 0.05))
         self.rate_val = TextBox(self.rate_box, '', textalignment='center', initial=db.rating_of_coord(coord, self.curr_img_id_read))
-        self.rate_val.on_submit(self.rate_point)
+        self.rate_val.on_text_change(self.rate_point)
 
         rating_scale = plt.axes((0.925, 0.65, 0.025, 0.05))
         rating_scale.set_axis_off()
@@ -934,7 +998,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         plt.sca(self.plot_ur)
         read_areas.plot_series(timepoint, area_in_time_read, coord, int(self.curr_read_channel))
         
-        self.title_obj.set_text(self.curr_czi + '\n frame ' + str(timepoint) + ' , ' + str(coord) + ' , point id ' + str(self.point_id) + '\n' + self.point_type + ' , ' + str(self.point_confi) + '% confidence')
+        self.title_obj.set_text(self.curr_czi + '\n frame ' + str(timepoint) + ' , ' + str(coord) + ' , point id ' + str(self.point_id) + '\n' + self.point_type + ' , ' + str(int(self.point_confi)) + '% confidence')
         
         self.plots.canvas.draw_idle()
         self.plots.canvas.flush_events()
@@ -967,6 +1031,12 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         czi_here = asczi.CziFile(str(self.czi_path))
         len_czi = czi_here.get_dims_shape()[0]['T'][1]
+        czi_part, _ = czi_here.read_image()
+        imgarr_all_read = czi_part[0, 0, :, int(self.curr_read_channel)-1, 0, :, :]
+        imgarr_all_look = czi_part[0, 0, :, int(self.curr_look_channel)-1, 0, :, :]
+        
+        self.img_list_read = list(imgarr_all_read)
+        self.img_list_look = list(imgarr_all_look)
         
         add_width = int(int(self.img_size.text())/2)
         x_min = int(coord[0]) - add_width
@@ -1136,7 +1206,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         train_name = 'yolo_models/' + self.modelname_display.text()
         train_path = data_path/train_name
         model = YOLO(train_path)
-        self.coords_of_czi = main.czi_to_coords_gui(data_path, self.curr_czi, self.curr_read_channel, int(self.curr_confi.text()), model, self.modelname_display.text())
+        self.coords_of_czi = main.czi_to_coords_gui(data_path, self.curr_czi, self.curr_read_channel, int(self.curr_confi_min.text()), model, self.modelname_display.text())
         return
         
     def czi_to_series_gui(self):
@@ -1146,7 +1216,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         train_path = data_path/train_name
         model = YOLO(train_path)
  
-        main.czi_to_timeseries_gui(data_path, self.curr_czi, self.curr_read_channel, self.curr_look_channel, int(self.curr_confi.text()), model, self.modelname_display.text(), self.class_labels, self.curr_radius.value(), self.curr_timespan.value())
+        main.czi_to_timeseries_gui(data_path, self.curr_czi, self.curr_read_channel, self.curr_look_channel, int(self.curr_confi_min.text()), model, self.modelname_display.text(), self.class_labels, self.curr_radius.value(), self.curr_timespan.value())
         self.save_data()
         return        
 
@@ -1173,9 +1243,8 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
 
     def timespan_area_gui(self):
         self.set_channels()
-        self.curr_img_id_read 
-        self.timepoint = db.get_img_time(self.get_img_id_read())
-        self.curr_ind = self.func_point_list.currentIndex()
+        # self.timepoint = db.get_img_time(self.get_img_id_read())
+        # self.curr_ind = self.func_point_list.currentIndex()
         self.plot_full_coord()
         
         return
@@ -1183,7 +1252,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
     def timespan_image_gui(self):
         self.set_channels()
         self.get_img_id_read()
-        self.timepoint = db.get_img_time(self.img_id_read)
+        # self.timepoint = db.get_img_time(self.curr_img_id_read)
 
         coords_in_img = db.coords_from_image(self.curr_img_id_read)
         
@@ -1260,13 +1329,15 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             # self.rgb_split_gui()
             # self.pic_split_gui()
  
-        main.mult_czi_to_timeseries_gui(data_path, self.curr_czi, int(self.curr_read_channel), int(self.curr_look_channel), int(self.curr_confi.text()), model, self.modelname_display.text(), self.class_labels, self.curr_radius.value(), self.curr_timespan.value())
+        main.mult_czi_to_timeseries_gui(data_path, self.curr_czi, int(self.curr_read_channel), int(self.curr_look_channel), int(self.curr_confi_min.text()), model, self.modelname_display.text(), self.class_labels, self.curr_radius.value(), self.curr_timespan.value())
         self.save_data()        
         return
 
     def plot_series_gui(self):
-        
+        self.set_channels()
         coord = self.curr_point
+        self.timepoint = db.get_img_time(self.get_img_id_read())
+        # self.curr_ind = self.func_point_list.currentIndex()
         self.plot_full_series(coord)
         return
 
