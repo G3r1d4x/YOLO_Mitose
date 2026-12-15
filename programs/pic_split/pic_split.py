@@ -30,7 +30,7 @@ def create_tile(image, y_o, x_o, y_name, x_name, img_id, channel):     # Eingabe
         tile.append(tilerow)                # 640 x (640,1)-array = 640 x 640
 
     import programs.databases.database as db
-    tilename = str(str(img_id) + 'tile_' + str(y_name) + '_' + str(x_name) + '.png')
+    tilename = str(str(img_id) + '_tile_' + str(y_name) + '_' + str(x_name) + '.png')
     
     db.new_tile(tilename, x_o, y_o, channel, img_id)       # needs img_id
 
