@@ -66,7 +66,7 @@ def czi_read(czi_name, data_path):
             for t in range(time_here):
                 try:
                     # print('t : ', t+1)
-                    img_name = ('pic_'+str(int(t+1)).zfill(4))
+                    img_name = ('frame_'+str(int(t+1)).zfill(4))
                     db.new_img(img_name, channel, t, czi_name, czi_id)
                     img_here = tuple([czi_name, channel, img_name])
                     img_id = db.get_img_id(img_here)
@@ -164,7 +164,7 @@ def czisave(czi_name, data_path):
                     
                     for t in range(time):
                         img = Image.fromarray(channel_imgarr_all[t]*500)
-                        img_name = ('pic_'+str(int(t+1)).zfill(4))
+                        img_name = ('frame_'+str(int(t+1)).zfill(4))
                         save_name = ('/' + img_name + '.png')
                         img.save(str(channel_path) +  save_name)
                         db.new_img(img_name, channel, t, czi_name, czi_id)
