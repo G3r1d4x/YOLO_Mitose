@@ -1,0 +1,29 @@
+confi pro label einstellbar
+
+pylsp_ruff >=2.3.0,<3.0.0 : None (NOK) beheben
+
+'Load events' statt 'load coords'
+	Auswahl nach gesamt look_points_list
+	Anzeige coord, type, confi, frame
+	auch titel look_ dann 
+
+in GUI zusammenhängendes zusammenlegen
+	z.b. current model unter browse model
+	Confi+radius als räumlich in 'timeseries' und 
+	timespan+rating als diskret in 'look' trennen
+
+Confi Bandpass von-bis
+
+Rating wie label (zum in Gruppen teilen)
+
+czi und coords in zwischenspeicher um mit neuem radius drüberlaufen zu lassen
+
+
+Bild-GUI
+titel: detektierter Frame, momentaner anders
+	apo/mito verschiedenfarbig
+
+rating ohne Enter, direkt eingabe 0-9
+
+
+
