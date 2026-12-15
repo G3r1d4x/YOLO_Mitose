@@ -1,0 +1,214 @@
+Vortrag Vorstellung czi-detect
+
+Grundlage/Zweck:
+In Bilderserie wird Apoptose/Mitose erkannt
+Kurzfassung: jedes Bild wird von der KI über'scannt'
+Dazu wird YOLO verwendet, später noch genauer erklärt
+
+
+Unterschritte:
+
+nicht gewsamten PAP
+nur Ablauf
+
+czi Spalten:
+Die Bilderserie wird zu einzelnen Bildern geteilt
+B3 CHIR
+
+Zum erkennen in der Zeit werden 3 folgende übereinandergelegt
+(RGB-Zoom) zeitlich B-G-R
+TRTS C3 WT CHIR Frame 51-53 122,3% OR Ecke
+Vergleich
+
+
+Bilder spalten:
+YOLO benötigt Tiles im Format 640x640
+kleine Überlagerung am Rande, bevor gespalten und nicht erkannt
+
+Immer:
+Punkt 1
+Bilder 1
+Punkt 1+2
+Bilder 2
+Punkt 1+2+3
+Bilder 3
+
+
+YOLO
+Für model markieren in label-studio
+	mehrere 1000 für trainieren und validieren
+auch alte wurden detektiert da manche neue in Aufnahme geskippt werden wegen Frame-Rate
+Anzeigen runs/batch 
+	labels = soll/vormarkiert
+	pred = ist gefunden
+
+read area
+Tile wird noch kleiner abgegangen, Größe einstellbar, ob ein wie ins model trainiertes/ähnliches erneut auftaucht
+wenn findet: werte werden in datenbank gespeichert
+
+
+was passiert mit den Daten?
+GUI
+Grundaufbau
+Es wird ausgemacht was zu tun ist
+Einlesen einer neuen, die czi wird ausgewählt und geht das ganze beschriebene einmal durch, Koordinaten und Zeitpunkt werden in datenbank gespeichert, 
+(Bild or)
+wenn Kriterien erfüllend (Confidence, in größe abgesuchte Pixelfläche)
+
+zum anschauen auswählbar: Zeitpunkt und Koordinaten dort (Bild ol)
+gezeigt werden beide Bilder, mit Mittelwert der Grauwerte in Radiuskreis über Zeitspanne
+in full: Grauwertdiagramm links steigt wegen Riss
+
+Die Güte der Aufnahme/des erkannten kann man bewerten um später fix nur gute anzeigen zu lassen
+
+Alles wird gespeichert in Datenbank
+verknüpft czi - frame - events
+ladbare Beispiele: 
+alle Mitosen des czi
+nur gut bewertete apoptosen
+die Datenbank des czi wird dabei auch als Tabelle gespeichert zum wieder laden
+
+
+zum Ende kurzfassung
+czi einlesen -> einzelne Bilder mit selbst trainiertem model in YOLO -> Koordinate/Zeitpunkt/Art kommt in Datenbank -> jederzeit in GUI betracht-/bewertbar
+
+
+letzte kleine Sache: noch nicht von desktop aus zum Laufen gekriegt
+
+
+
+Bilderfolge:
+RGB_parts
+
+model_tile
+
+val_soll/ist
+
+gui
+
+gui2
+
+
+
+Aufbau Folien + was gesagt wird
+EAH-Folien wie MA dann
+
+Zweck: Liste
+
+Ablauf: 
+Liste erweitern, mit Pfeilen
+Immer:
+Punkt 1
+Bilder 1
+Punkt 1+2
+Bilder 2
+Punkt 1+2+3
+Bilder 3
+
+YOLO:
+kurze erklärung
+2 kleine Bilder oder 1 großes (model_)
+
+YOLO2 
+val 
+
+YOLO3 
+Über großes model_ Quadrate + Kreise an offensichtlichem legen
+
+YOLO4
+Datenbank, Ordner, Platz für noch
+
+GUI1
+reines GesamtGUI
+
+GUI2
+o.l. mittig Folie, kurz erklären wozu
+
+GUI3
+o.r. mittig Folie, kurz erklären wozu
+
+GUI4
+u.r. mittig Folie, kurz erklären wozu
+
+GUI Dias1
+Gesamt, 2 Dias, erklären woher Werte kommen
+
+GUI Dias2 
+mittig Folie, kurz erklären wozu, Rating (speichert in db)
+
+Ablauf 
+gesamt: czi -> Gui bewerten
+maybe etwas diagonal mit kl. Bild
+
+letzte
+QR zum GitHub
+kurze Danksagung
+
+
+
+
+Zu sagen, immer grob was das Programm macht
+
+czi spalten
+Bilder hintereinander mit Zeit dazwischen (funktioniert einfach)
+Habe einzelne Bilder in Liste
+
+RGB
+werden nur B, G, R Kanäle aufeinander folgender Bilder übereinander gelegt, alle zusammen ergeben weiß
+An Bildern erklären: Rot Zukunft, Grün jetzt, Blau vergangenheit
+Bild für Bild zeigen, überlagertes RGB als letztes
+
+pic_split
+YOLO benötigt Tiles im Format 640x640
+kleine Überlagerung am Rande, bevor gespalten und nicht erkannt
+
+YOLO
+benötigt ein model mit dem es alles vergleicht. trainiert mit label-studio. mehrere 1000 für trainieren und validieren
+auch alte, gelb-blaue, wurden detektiert da manche neue in Aufnahme geskippt werden wegen Frame-Rate
+Tile wird abgegangen, Größe einstellbar. ob ein wie ins model trainiertes/ähnliches erneut auftaucht in der größe abhängigen "Lupe"
+wenn findet: werte werden in datenbank gespeichert
+
+Ablauf für die Datenbank dann: czi wird gegeben, gefärbt, gespalten, überscannt, gespeichert
+
+
+Wie wird es verwendet?
+Nun zum GUI
+Man kann Funktionen auswählen
+Nur spalten, oder komplett von czi, vollem Ordner, zum alle Punkte speichern
+
+o.l.
+erstmal Funktion auswählen, ob neues einlesen oder eingelesenes anschauen
+das anzuschauene aus der Datenbank auswählen
+Datenbank in der gespeichert/geladen wird jederzeit auswählbar, wird auch bei neu einlesen gespeichert
+
+o.r.
+Date zum Speichern
+Kanäle auswählen, kann bei jedem czi anders sein, z.B. channel 2, 3
+model zum Vergleich, label die gesucht werden sollen
+am wichtigsten hier:
+ab welcher Sicherheit von YOLO werden die Punkte gespeichert und wie großer punkt immer wird abgesucht/Mittelwert genommen
+Timespan wird gespeichert aber auch später angezeigt
+Rating ist zum Laden vorher bewertete, z.b. werden nur gut erkennbare gegeben zum nochmal bewerten usw
+image Size in pixel wird später noch sichtbar
+
+u.r.
+man sieht welches czi bearbeitet, und was gespeichert/geladen wird. zum Laden der database ist der name änderbar auf gestriges
+Angezeigt werden aus der Datenbank infos über die Bilder, z.b. könnte es auch Image ID 82 sein, auf dem anderen Kanal
+
+
+u.l. 
+nur terminal um zu sehen was grade bearbeitet wird, knappe ergebnisse und wann das Programm fertig ist
+
+wenn man 'look at images'
+man sieht beide Kanäle und Mittelwert der Grauwerte im Kreis
+man sieht z.b. dass Kanal 1 grade reißt wegen der Apoptose im Kanal 2, weil das weiß in 1 stärker wird
+Program ist sich sicher (verweis YOLO model)
+hier verwendet werden Timespan, img size und Rating
+
+Man kann die Güte selber bewerten um später nur "gute" anzeigen zu lassen. Aus einer bestimmten Datenbank von früher einmal, auch Datenbank speicher- und ladbar
+
+Ablauf End
+der Gesamtablauf am GUI ist also
+czi auswählen, Program zerlegt es, wendet YOLO an, speichert alles in einer Datenbank, man kann es angucken und bewerten.
+
+

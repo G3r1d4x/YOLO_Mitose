@@ -22,6 +22,13 @@ services: # individual containers for parts
 
     volumes:
       - mysql-data:/var/lib/mysql
+      
+    healthcheck:                      # <-- added
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-pwordpass"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
 
 
