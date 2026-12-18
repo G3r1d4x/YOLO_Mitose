@@ -94,6 +94,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         # self.timespan_now = 7
         # self.filename = None
         self.class_labels = ['apoptosis', 'mitosis']
+        self.class_rates = list(range(0,10))
         self.modelname = 'model_final.pt'
         self.img_size = None
         self.curr_date = datetime.datetime.today().strftime('%Y%m%d')
@@ -108,18 +109,30 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         # self.setFixedSize(qcore.QSize(1200,900))
         self.showMaximized()
 
-        self.layoutbase = qwid.QGridLayout()     # 2 x 2
+        self.layoutbase = qwid.QGridLayout()     # 2 x 3
         self.layoutOL = qwid.QGridLayout()       # up left, choosing functions
         self.layoutOR = qwid.QGridLayout()       # up right, show ilog
+        self.layoutML = qwid.QGridLayout()       # mid left, show ilog
+        self.layoutMR = qwid.QGridLayout()       # mid right, show ilog
         self.layoutUL = qwid.QGridLayout()       # down left, show image
         self.layoutUR = qwid.QGridLayout()       # down right, show image
 
         self.lines = qwid.QLabel(150 * '-')
+ 
+        self.layoutbase.setHorizontalSpacing(50)
+        self.layoutOL.setSpacing(10)
+        self.layoutOR.setSpacing(10)
+        self.layoutML.setSpacing(10)
+        self.layoutMR.setSpacing(10)
+        self.layoutUL.setSpacing(10)
+        self.layoutUR.setSpacing(10)
+        
+        
         
         # up left
 
         main_text_OL = qwid.QLabel('Choose the functions')
-        self.layoutOL.addWidget(main_text_OL, 0, 0)
+        self.layoutOL.addWidget(main_text_OL, 0, 1)
         
         self.func_list = qwid.QComboBox()
         self.sub_func_list = qwid.QComboBox()
@@ -128,22 +141,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.func_data_list = qwid.QPushButton('Browse czis')      # open czi directory
         self.func_data_list.clicked.connect(self.browse_czi)
         
-        self.load_imgs_button = qwid.QPushButton('Load Images \n id, x, y, frame, type, confidence, rating')
+        self.load_imgs_button = qwid.QPushButton('Load Events')
+        self.load_imgs_button.setStyleSheet('background-color: #90EE90')
         # self.load_imgs_button.clicked.connect(self.load_imgs)
         self.load_imgs_button.clicked.connect(self.load_events)
-        
-        # self.load_tiles_button = qwid.QPushButton('Load Tiles')
-        # self.load_tiles_button.clicked.connect(self.load_tiles)
-        
 
-        
-        self.show_img_button = qwid.QPushButton('Display reference Frame')
-        self.show_img_button.setStyleSheet('background-color: #90EE90')
-        self.show_img_button.clicked.connect(self.show_img)
-
-        self.load_coords_button = qwid.QPushButton('Load Coordinates')
-        self.load_coords_button.clicked.connect(self.load_coords)
-        
         
         self.func_img_list = qwid.QComboBox()
         self.func_event_list = qwid.QComboBox()
@@ -162,7 +164,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.layoutOL.addWidget(func_text, 1, 0)
         self.layoutOL.addWidget(self.func_list, 1, 1)
         
-        sub_text = qwid.QLabel('Sub-Function :')
+        sub_text = qwid.QLabel('Sub-Function :			  ')
         self.layoutOL.addWidget(sub_text, 2, 0)
         self.layoutOL.addWidget(self.sub_func_list, 2, 1)
         
@@ -170,71 +172,120 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.layoutOL.addWidget(data_text, 3, 0)
         self.layoutOL.addWidget(self.func_data_list, 3, 1)
         
+        filename_text = qwid.QLabel('Current czi : ')
+        self.layoutOL.addWidget(filename_text, 4, 0)
+        self.filename_display = qwid.QLineEdit()
+        self.filename_display.setReadOnly(True)
+        self.layoutOL.addWidget(self.filename_display, 4, 1)
+        
+        time_length_text = qwid.QLabel('Length czi : ')
+        self.layoutOL.addWidget(time_length_text, 5, 0)
+        self.time_length_display = qwid.QLineEdit()
+        self.time_length_display.setReadOnly(True)
+        self.layoutOL.addWidget(self.time_length_display, 5, 1)
         
         
-        self.layoutOL.addWidget(self.load_imgs_button, 5, 1)
-        
-        img_text = qwid.QLabel('Frame :')
-        self.layoutOL.addWidget(img_text, 6, 0)
-        # self.layoutOL.addWidget(self.func_img_list, 6, 1)
-        self.layoutOL.addWidget(self.func_event_list, 6, 1)
-        
-        # self.layoutOL.addWidget(self.load_tiles_button, 7, 1)
-        
-        # tile_text = qwid.QLabel('Tile :')
-        # self.layoutOL.addWidget(tile_text, 8, 0)
-        # self.layoutOL.addWidget(self.func_tile_list, 8, 1)
-        self.layoutOL.addWidget(self.show_img_button, 8, 1)
+        self.layoutOL.addWidget(self.load_imgs_button, 6, 1)
         
         
-        self.layoutOL.addWidget(self.load_coords_button, 9, 1)
+        event_format = qwid.QLabel(' id, x , y , frame , type , confidence , rating')
+        self.layoutOL.addWidget(event_format, 7, 1)
         
-        point_text_2 = qwid.QLabel('Choose Coordinates :')
-        self.layoutOL.addWidget(point_text_2, 10, 0)
-        self.layoutOL.addWidget(self.func_point_list, 10, 1)
+        img_text = qwid.QLabel('Event :')
+        self.layoutOL.addWidget(img_text, 8, 0)
+        # self.layoutOL.addWidget(self.func_img_list, 8, 1)
+        self.layoutOL.addWidget(self.func_event_list, 8, 1)
         
-        self.layoutOL.addWidget(qwid.QLabel(''), 11, 0)
-        
-        self.save_button = qwid.QPushButton('Save Database')
-        self.save_button.setStyleSheet('background-color: #90EE90')
-        self.save_button.clicked.connect(self.save_data)
-        self.layoutOL.addWidget(self.save_button, 12, 0)
-        
-        self.load_button = qwid.QPushButton('Load Database')
-        self.load_button.setStyleSheet('background-color: #90EE90')
-        self.load_button.clicked.connect(self.load_data)
-        self.layoutOL.addWidget(self.load_button, 12, 1)
-        
-        self.layoutOL.addWidget(qwid.QLabel(''), 13, 0)
-        
-        self.reset_button = qwid.QPushButton('Reset Databases (press both)')
-        self.reset_button.setStyleSheet('background-color: #FF6666')
-        self.reset_button.clicked.connect(self.reset_data)
-        self.layoutOL.addWidget(self.reset_button, 14, 0)
-        
-        self.reset_button2 = qwid.QPushButton('Reset Databases (press both)')
-        self.reset_button2.setStyleSheet('background-color: #FF6666')
-        self.reset_button2.clicked.connect(self.reset_data2)
-        self.layoutOL.addWidget(self.reset_button2, 14, 1)
 
-
-        self.reset_checkbox_1 = qwid.QLineEdit()
-        self.reset_checkbox_1.setReadOnly(True)
-        self.layoutOL.addWidget(self.reset_checkbox_1, 15, 0)
-        
-        self.reset_checkbox_2 = qwid.QLineEdit()
-        self.reset_checkbox_2.setReadOnly(True)
-        self.layoutOL.addWidget(self.reset_checkbox_2, 15, 1)
-        
-        self.layoutOL.addWidget(qwid.QLabel(''), 16, 0)
-        
+        self.layoutOL.addWidget(qwid.QLabel(''), 9, 0)
         
         self.layoutbase.addLayout(self.layoutOL, 0, 0)
         
         
-        # up right, variables
         
-        main_text_OR = qwid.QLabel('Value input')
+        
+        
+        
+        # mid left databases
+        
+        
+        database_text = qwid.QLabel('Current database : ')
+        self.layoutML.addWidget(database_text, 1, 0)
+        self.database_display = qwid.QLineEdit()
+        # self.database_display.setReadOnly(True)
+        self.layoutML.addWidget(self.database_display, 1, 1)
+        
+        self.save_button = qwid.QPushButton('Save Database')
+        self.save_button.setStyleSheet('background-color: #90EE90')
+        self.save_button.clicked.connect(self.save_data)
+        self.layoutML.addWidget(self.save_button, 2, 0)
+        
+        self.load_button = qwid.QPushButton('Load Database')
+        self.load_button.setStyleSheet('background-color: #90EE90')
+        self.load_button.clicked.connect(self.load_data)
+        self.layoutML.addWidget(self.load_button, 2, 1)
+        
+        self.layoutML.addWidget(qwid.QLabel(''), 3, 0)
+        
+        self.reset_button = qwid.QPushButton('Reset Databases (press both)')
+        self.reset_button.setStyleSheet('background-color: #FF6666')
+        self.reset_button.clicked.connect(self.reset_data)
+        self.layoutML.addWidget(self.reset_button, 4, 0)
+        
+        self.reset_button2 = qwid.QPushButton('Reset Databases (press both)')
+        self.reset_button2.setStyleSheet('background-color: #FF6666')
+        self.reset_button2.clicked.connect(self.reset_data2)
+        self.layoutML.addWidget(self.reset_button2, 4, 1)
+
+        self.reset_checkbox_1 = qwid.QLineEdit()
+        self.reset_checkbox_1.setReadOnly(True)
+        self.layoutML.addWidget(self.reset_checkbox_1, 5, 0)
+        
+        self.reset_checkbox_2 = qwid.QLineEdit()
+        self.reset_checkbox_2.setReadOnly(True)
+        self.layoutML.addWidget(self.reset_checkbox_2, 5, 1)
+        
+        self.layoutML.addWidget(qwid.QLabel(''), 6, 0)
+        
+        self.layoutbase.addLayout(self.layoutML, 1, 0)
+        
+        
+        
+        
+        
+        
+
+
+        # down left, log
+        
+        self.console = qwid.QTextEdit()
+        self.console.setReadOnly(True)
+        self.console.setStyleSheet('background-color: gray; color: lightgreen; ')
+        
+        _original_out = sys.stdout
+        _original_err = sys.stderr
+                
+        self.con_out = text_console(_original_out)
+        self.con_out.text.connect(lambda t: self.print_to_console(t, error=False))
+        sys.stdout = self.con_out                # ← sys.stdout, not sys.consol_out
+        
+        self.con_err = text_console(_original_err)
+        self.con_err.text.connect(lambda t: self.print_to_console(t, error=True))
+        sys.stderr = self.con_err   
+        
+        self.layoutUL.addWidget(self.console, 0, 0)
+        
+        self.layoutbase.addLayout(self.layoutUL, 2, 0)
+        
+        
+        
+        
+        
+        
+        
+        # up right, reading
+        
+        main_text_OR = qwid.QLabel('Value input : Reading czi')
         main_text_OR.setFixedHeight(45)
         self.layoutOR.addWidget(main_text_OR, 0, 1)
                 
@@ -258,144 +309,132 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_confi_max.setMaximum(100)
         self.curr_radius = qwid.QSpinBox()
         self.curr_radius.setMaximum(99)
+
+
+        # input
+        
+        date_input_text = qwid.QLabel('Date in format YYYYMMDD :         ')
+        self.layoutOR.addWidget(date_input_text, 1, 0)
+        self.layoutOR.addWidget(self.display_date, 1, 1, 1, 2)
+        
+        self.show_channels_button = qwid.QPushButton('Display channels')
+        self.show_channels_button.setStyleSheet('background-color: #90EE90')
+        self.show_channels_button.clicked.connect(self.compare_channels)
+        self.layoutOR.addWidget(self.show_channels_button, 2, 1, 1, 2)
+        
+        read_channel_text = qwid.QLabel('Reference channel : ')
+        self.layoutOR.addWidget(read_channel_text, 3, 0)
+        self.layoutOR.addWidget(self.choose_read_channel, 3, 1, 1, 2)
+        
+        look_channel_text = qwid.QLabel('Leak channel : ')
+        self.layoutOR.addWidget(look_channel_text, 4, 0)
+        self.layoutOR.addWidget(self.choose_look_channel, 4, 1, 1, 2)
+        
+        model_name = qwid.QLabel('YOLO Model : ')
+        self.layoutOR.addWidget(model_name, 5, 0)
+        self.layoutOR.addWidget(self.model, 5, 1, 1, 2)  
+
+        modelname_text = qwid.QLabel('Current yolo model : ')
+        self.layoutOR.addWidget(modelname_text, 6, 0)
+        self.modelname_display = qwid.QLineEdit()
+        self.modelname_display.setReadOnly(True)
+        self.layoutOR.addWidget(self.modelname_display, 6, 1, 1, 2)
+
+        # input labels
+        
+        label_text = qwid.QLabel('Class labels :')
+        self.layoutOR.addWidget(label_text, 7, 0)
+        self.layoutOR.addWidget(self.new_label, 7, 1, 1, 2)
+        self.layoutOR.addWidget(self.del_labels, 8, 0)    
+        self.layoutOR.addWidget(self.display_labels, 8, 1, 1, 2)
+        
+        confi_input = qwid.QLabel('Confidence in % :')
+        self.layoutOR.addWidget(confi_input, 9, 0)
+        self.layoutOR.addWidget(self.curr_confi_min, 9, 1)
+        self.layoutOR.addWidget(self.curr_confi_max, 9, 2)
+        
+        radius_input = qwid.QLabel('Radius in px :')
+        self.layoutOR.addWidget(radius_input, 10, 0)
+        self.layoutOR.addWidget(self.curr_radius, 10, 1, 1, 2)
+        
+        self.layoutOR.addWidget(qwid.QLabel(''), 11, 0)
+        
+        self.layoutbase.addLayout(self.layoutOR, 0, 1)
+        
+        
+        
+        
+        
+
+
+
+
+
+
+
+
+
+
+        # mid right, looking
+        
+        main_text_MR = qwid.QLabel('Value input : Looking at already read Points')
+        main_text_MR.setFixedHeight(45)
+        self.layoutMR.addWidget(main_text_MR, 0, 1)
+        
         self.curr_timespan = qwid.QSpinBox()
         self.curr_rating = qwid.QSpinBox()
         self.curr_rating.setMaximum(9)
         self.img_size = qwid.QSpinBox()
         self.img_size.setMaximum(2000)
+        
+        self.new_rate = qwid.QLineEdit()
+        self.new_rate.returnPressed.connect(self.append_rate)
+        
+        self.display_rates = qwid.QListWidget()
+        self.display_rates.setFixedHeight(25)
+        self.display_rates.setSelectionMode(qwid.QListWidget.SingleSelection)
+        self.del_rates = qwid.QPushButton('Delete rates')      # open directory
+        self.del_rates.clicked.connect(self.clear_rates)
+        
+        frame_text = qwid.QLabel('Current Frame : ')
+        self.layoutMR.addWidget(frame_text, 1, 0)
+        self.frame_display = qwid.QLineEdit()
+        self.frame_display.setReadOnly(True)
+        self.layoutMR.addWidget(self.frame_display, 1, 1)
+        
+        img_id_text = qwid.QLabel('Current Frame ID : 		  ')
+        self.layoutMR.addWidget(img_id_text, 2, 0)
+        self.img_id_display = qwid.QLineEdit()
+        self.img_id_display.setReadOnly(True)
+        self.layoutMR.addWidget(self.img_id_display, 2, 1)
+        
+        rate_input = qwid.QLabel('Rating of Event :')
+        self.layoutMR.addWidget(rate_input, 3, 0)
+        self.layoutMR.addWidget(self.curr_rating, 3, 1)        
+        
+        # needs work
+        
+        rating_text = qwid.QLabel('Ratings :')
+        self.layoutMR.addWidget(rating_text, 4, 0)
+        self.layoutMR.addWidget(self.new_rate, 4, 1)
+        self.layoutMR.addWidget(self.del_rates, 5, 0)    
+        self.layoutMR.addWidget(self.display_rates, 5, 1)
+        
+        timespan_input = qwid.QLabel('Timespan :')
+        self.layoutMR.addWidget(timespan_input, 6, 0)
+        self.layoutMR.addWidget(self.curr_timespan, 6, 1)
+        
+        imgsize_input = qwid.QLabel('Shown Img Size :')
+        self.layoutMR.addWidget(imgsize_input, 7, 0)
+        self.layoutMR.addWidget(self.img_size, 7, 1)
 
-        # input
-        
-        date_input_text = qwid.QLabel('Date in format YYYYMMDD')
-        self.layoutOR.addWidget(date_input_text, 0, 0)
-        self.layoutOR.addWidget(self.display_date, 0, 1)
-        
-        
-        self.show_channels_button = qwid.QPushButton('Display channels')
-        self.show_channels_button.setStyleSheet('background-color: #90EE90')
-        self.show_channels_button.clicked.connect(self.compare_channels)
-        self.layoutOR.addWidget(self.show_channels_button, 1, 1)
-        
-        
-        read_channel_text = qwid.QLabel('Reference channel :')
-        self.layoutOR.addWidget(read_channel_text, 2, 0)
-        self.layoutOR.addWidget(self.choose_read_channel, 2, 1)
-        
-        look_channel_text = qwid.QLabel('Leak channel :')
-        self.layoutOR.addWidget(look_channel_text, 3, 0)
-        self.layoutOR.addWidget(self.choose_look_channel, 3, 1)
-        
-        model_name = qwid.QLabel('YOLO Model :')
-        self.layoutOR.addWidget(model_name, 4, 0)
-        self.layoutOR.addWidget(self.model, 4, 1)  
-
-        modelname_text = qwid.QLabel('Current yolo model : ')
-        self.layoutOR.addWidget(modelname_text, 5, 0)
-        self.modelname_display = qwid.QLineEdit()
-        self.modelname_display.setReadOnly(True)
-        self.layoutOR.addWidget(self.modelname_display, 5, 1)
-        
-
-        # input labels
-        
-        label_text = qwid.QLabel('Class labels :')
-        self.layoutOR.addWidget(label_text, 6, 0)
-        self.layoutOR.addWidget(self.new_label, 6, 1)
-        self.layoutOR.addWidget(self.del_labels, 7, 0)    
-        self.layoutOR.addWidget(self.display_labels, 7, 1)
-        
-        confi_input = qwid.QLabel('Confidence in % :')
-        self.layoutOR.addWidget(confi_input, 8, 0)
-        self.layoutOR.addWidget(self.curr_confi_min, 8, 1)
-        self.layoutOR.addWidget(self.curr_confi_max, 8, 2)
-        
-        radius_input = qwid.QLabel('Radius in px :')
-        self.layoutOR.addWidget(radius_input, 9, 0)
-        self.layoutOR.addWidget(self.curr_radius, 9, 1)
-        
-        
-        
-        
-        
-        
+        self.layoutbase.addLayout(self.layoutMR, 1, 1)
         
 
-
-
-        # down left, log
-        
-        self.console = qwid.QTextEdit()
-        self.console.setReadOnly(True)
-        self.console.setStyleSheet('background-color: gray; color: lightgreen; ')
-        
-        _original_out = sys.stdout
-        _original_err = sys.stderr
-                
-        self.con_out = text_console(_original_out)
-        self.con_out.text.connect(lambda t: self.print_to_console(t, error=False))
-        sys.stdout = self.con_out                # ← sys.stdout, not sys.consol_out
-        
-        self.con_err = text_console(_original_err)
-        self.con_err.text.connect(lambda t: self.print_to_console(t, error=True))
-        sys.stderr = self.con_err   
-        
-        self.layoutUL.addWidget(self.console, 0, 0)
-        
-        self.layoutbase.addLayout(self.layoutUL, 1, 0)
 
 
         # down right
-        
-        filename_text = qwid.QLabel('Current czi : ')
-        self.layoutUR.addWidget(filename_text, 0, 0)
-        self.filename_display = qwid.QLineEdit()
-        self.filename_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.filename_display, 0, 1)
 
-        database_text = qwid.QLabel('Current database : ')
-        self.layoutUR.addWidget(database_text, 1, 0)
-        self.database_display = qwid.QLineEdit()
-        # self.database_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.database_display, 1, 1)
-        
-        time_length_text = qwid.QLabel('Length czi : ')
-        self.layoutUR.addWidget(time_length_text, 2, 0)
-        self.time_length_display = qwid.QLineEdit()
-        self.time_length_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.time_length_display, 2, 1)
-        
-        frame_text = qwid.QLabel('Current Frame : ')
-        self.layoutUR.addWidget(frame_text, 3, 0)
-        self.frame_display = qwid.QLineEdit()
-        self.frame_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.frame_display, 3, 1)
-        
-        img_id_text = qwid.QLabel('Current Frame ID : ')
-        self.layoutUR.addWidget(img_id_text, 4, 0)
-        self.img_id_display = qwid.QLineEdit()
-        self.img_id_display.setReadOnly(True)
-        self.layoutUR.addWidget(self.img_id_display, 4, 1)
-        
-        rate_input = qwid.QLabel('Rating of Event :')
-        self.layoutUR.addWidget(rate_input, 5, 0)
-        self.layoutUR.addWidget(self.curr_rating, 5, 1)        
-        
-        label_text = qwid.QLabel('Class labels :')      # replace rating 
-        self.layoutOR.addWidget(label_text, 6, 0)
-        self.layoutOR.addWidget(self.new_label, 6, 1)
-        self.layoutOR.addWidget(self.del_labels, 7, 0)    
-        self.layoutOR.addWidget(self.display_labels, 7, 1)
-        
-        timespan_input = qwid.QLabel('Timespan :')
-        self.layoutUR.addWidget(timespan_input, 6, 0)
-        self.layoutUR.addWidget(self.curr_timespan, 6, 1)
-        
-        imgsize_input = qwid.QLabel('Shown Img Size :')
-        self.layoutUR.addWidget(imgsize_input, 7, 0)
-        self.layoutUR.addWidget(self.img_size, 7, 1)
-
-        self.layoutbase.addLayout(self.layoutOR, 0, 1)
-        
 
 
         self.start_button = qwid.QPushButton('Start')      # open czi directory
@@ -403,9 +442,12 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.start_button.setFixedWidth(420)
         self.start_button.setStyleSheet('background-color: #90EE90')
         self.start_button.clicked.connect(self.start_chosen)
-        self.layoutUR.addWidget(self.start_button, 8, 1)
+        self.layoutUR.addWidget(self.start_button, 1, 1)
         
-        self.layoutbase.addLayout(self.layoutUR, 1, 1)
+        self.layoutbase.addLayout(self.layoutUR, 2, 1)
+        
+        
+        
         
         # set start values
         
@@ -413,6 +455,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.choose_look_channel.setText('1')
         self.display_labels.addItem('apoptosis')
         self.display_labels.addItem('mitosis')
+        self.display_rates.addItems(self.class_rates)
         self.modelname_display.setText('model_final.pt')
         self.curr_confi_min.setValue(33)
         self.curr_confi_max.setValue(100)
@@ -534,11 +577,14 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
         
     def load_events(self):
+        self.event_ids_list = []
         self.event_name_list = []
         event_ids, self.event_list = db.points_for_event(self.curr_czi)
+        # to load for confi
         for l in self.event_list:
-            self.event_name_list.append(str(l)[1:-1])
-        # try:
+            if l[5] >= int(self.curr_confi_min.text()) and l[5] <= int(self.curr_confi_max.text()):
+                self.event_name_list.append(str(l)[1:-1])
+                self.event_ids_list.append(int(l[0]))
         self.func_event_list.clear()
         self.func_event_list.addItems(self.event_name_list)
         try:
@@ -552,7 +598,9 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.curr_event = self.func_event_list.currentText()
         point_text = self.func_event_list.currentText()
         # img_id = str(point_text.split(',')[3])
-        self.curr_ind = int(point_text.split(',')[0])
+        # self.curr_ind = int(point_text.split(',')[0])
+        self.curr_ind = self.event_name_list.index(self.curr_event)  # where in list is id
+        self.curr_ind_ind = self.curr_ind
         self.coord = [int(point_text.split(',')[1]), int(point_text.split(',')[2])]
         self.curr_point = self.coord
         frame_name = point_text.split(', ')[3]
@@ -734,8 +782,13 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
     def prev_coord(self):
         self.curr_ind -= 1
         if self.curr_ind == -1:
-            self.curr_ind = len(self.event_list)-1
-
+            self.curr_ind = len(self.event_ids_list)-1
+        
+        self.curr_ind_ind -= 1
+        if self.curr_ind_ind == -1:
+            self.curr_ind_ind = len(self.event_ids_list)-1
+        
+        # self.curr_ind = self.event_ids_list[self.curr_ind_ind]
         point_text = self.event_list[self.curr_ind]
         self.curr_point = [int(point_text[1]), int(point_text[2])]
         
@@ -749,9 +802,14 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         
     def next_coord(self):
         self.curr_ind += 1
-        if self.curr_ind == len(self.event_list):
+        if self.curr_ind == len(self.event_ids_list):
             self.curr_ind = 0
+        
+        self.curr_ind_ind += 1
+        if self.curr_ind_ind == len(self.event_ids_list):
+            self.curr_ind_ind = 0
 
+        # self.curr_ind = self.event_ids_list[self.curr_ind_ind]
         point_text = self.event_list[self.curr_ind]
         self.curr_point = [int(point_text[1]), int(point_text[2])]
         
@@ -861,7 +919,11 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         area_in_time_read = []
         area_in_time_look = []  
         
-        self.set_channels()        
+        self.set_channels()
+        
+        self.timepoint = int(self.timepoint)
+        self.timediff = int(self.timediff)
+        
         
         for t in range(self.timepoint-self.timediff, self.timepoint+self.timediff+1):
             times.append(t)
@@ -902,7 +964,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         plt.sca(self.plot_ur)
         read_areas.plot_timespan(self.timepoint, times, area_in_time_read, coord, int(self.curr_read_channel))
         
-        self.title_obj.set_text(self.curr_czi + '\n frame ' + str(self.timepoint) + ' , ' + str(coord) + ' , point id ' + str(self.point_id) + '\n found in frame : ' + str(db.time_of_point(self.point_id)) + '\n' + self.point_type + ' , ' + str(int(self.point_confi*100)) + '% confidence')
+        self.title_obj.set_text(self.curr_czi + '\n frame ' + str(self.timepoint) + ' , ' + str(coord) + ' , point id ' + str(self.point_id) + '\n found in frame ' + str(db.time_of_point(self.point_id)) + '\n' + self.point_type + ' , ' + str(int(self.point_confi)) + '% confidence')
         
         self.plots.canvas.draw_idle()
         self.plots.canvas.flush_events()
@@ -913,12 +975,12 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.set_channels()
         self.get_img_id_read()
         self.get_img_id_look()
-        # coord = self.curr_point
         point_text = self.func_event_list.currentText()
         coord = [int(point_text.split(',')[1]), int(point_text.split(',')[2])]
         self.point_id = db.get_point_id(coord, self.curr_img_id_read)
         self.point_confi = db.confi_of_point(coord, self.curr_img_id_read)
         self.point_type = db.type_of_coord(coord, self.curr_img_id_read)
+        self.timepoint = db.time_of_point(self.point_id)
         self.timediff = int(self.curr_timespan.value()/2)
         
         # from gui
@@ -939,7 +1001,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         fig = plt.figure(figsize=(25, 10))    	# plotting step by step after figure() works
         fig.canvas.mpl_connect('key_press_event', self.key_press)
         self.plots = fig
-        self.title_obj = fig.suptitle(self.curr_czi + '\n frame ' + str(self.timepoint) + ' , ' + str(coord) + ' , ' + self.point_type, fontsize=20)        
+        self.title_obj = fig.suptitle(str(self.curr_czi) + '\n frame ' + str(self.timepoint) + ' , ' + str(coord) + ' , ' + str(self.point_type), fontsize=20)        
         
         self.plot_ol = fig.add_subplot(2, 2, 1)
         self.plot_or = fig.add_subplot(2, 2, 2)
@@ -1113,6 +1175,26 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
     def clear_labels(self):
         self.class_labels.clear()
         self.display_labels.clear()
+        
+    
+    def load_rates(self):
+        self.class_rates = []
+        self.clear_rates()
+        train_name = 'yolo_models/' + self.modelname_display.text()
+        train_path = data_path/train_name
+        model = YOLO(train_path)
+        for i in range(len(model.names)):
+            self.class_labels.append(model.names[i])
+            self.display_labels.addItem(model.names[i])
+            
+    def append_rate(self):
+        self.class_rates.append(self.new_rate.text())
+        self.display_rates.addItem(self.new_rate.text())
+        self.new_rate.clear()
+        
+    def clear_rates(self):
+        self.class_rates.clear()
+        self.display_rates.clear()
 
     # full process
 
@@ -1206,7 +1288,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         train_name = 'yolo_models/' + self.modelname_display.text()
         train_path = data_path/train_name
         model = YOLO(train_path)
-        self.coords_of_czi = main.czi_to_coords_gui(data_path, self.curr_czi, self.curr_read_channel, int(self.curr_confi_min.text()), model, self.modelname_display.text())
+        self.coords_of_czi = main.czi_to_coords_gui(data_path, self.curr_czi, self.curr_read_channel, int(self.curr_confi_min.text()), int(self.curr_confi_max.text()), model, self.modelname_display.text())
         return
         
     def czi_to_series_gui(self):
@@ -1216,7 +1298,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         train_path = data_path/train_name
         model = YOLO(train_path)
  
-        main.czi_to_timeseries_gui(data_path, self.curr_czi, self.curr_read_channel, self.curr_look_channel, int(self.curr_confi_min.text()), model, self.modelname_display.text(), self.class_labels, self.curr_radius.value(), self.curr_timespan.value())
+        main.czi_to_timeseries_gui(data_path, self.curr_czi, self.curr_read_channel, self.curr_look_channel, int(self.curr_confi_min.text()), int(self.curr_confi_max.text()), model, self.modelname_display.text(), self.class_labels, self.curr_radius.value(), self.curr_timespan.value())
         self.save_data()
         return        
 
