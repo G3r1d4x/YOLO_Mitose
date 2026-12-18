@@ -751,7 +751,7 @@ def new_point(img_id, coords, point_type, czi_name, modelname, confidence):     
         img_id INT,
         timepoint INT,
         model VARCHAR(255),
-        confidence FLOAT,
+        confidence INT,
         rating INT,
         CONSTRAINT point_once UNIQUE (img_id, xp, yp),
         FOREIGN KEY (img_id) REFERENCES images(img_id))""")
@@ -1036,17 +1036,16 @@ def rating_of_point(point_id):
     except:
         print('Not in database')
 
-def points_if_confi(czi_name, confi, read_channel):
+def points_if_confi(czi_name, confi_min, confi_max, read_channel):
     try:
-        confi = confi/100
         good_points = []
         img_ids = img_ids_by_channel(czi_name, read_channel)
         for i_id in img_ids:
             coords = coords_from_image(i_id)
             for c in coords:
                 conf = confi_of_point(c, i_id)
-                if conf >= confi:
-                    good_points.append([c, confi])
+                if conf >= confi_min and conf <= confi_max:
+                    good_points.append([c, conf])
         
         return(good_points)
     except:
