@@ -62,9 +62,9 @@ class text_console(qcore.QObject):
 
 #%% test for choosing czi
 
-base = ['', 'Full function', 'Single czi', 'Look at images']
+base = ['', 'Full directory', 'Single czi', 'Look at images']
 
-read_funcs = ['czi to timeseries', 'czi to coords', 'czi to tiles', 'read_czi', 'save_czi', 'rgb_split', 'pic_split', 'coords'] 
+read_funcs = ['czi to timeseries', 'czi to coords', 'coords to timeseries', 'czi to tiles', 'read_czi', 'save_czi', 'rgb_split', 'pic_split'] 
 
 look_funcs = ['single area', 'areas of image', 'areas of czi', 'timeseries point', 'timeseries images', 'timeseries czi']   # , 'points by type'
 
@@ -73,7 +73,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         super().__init__()
         
         # self.butt_check = False
-        self.curr_func = 'Full function'
+        self.curr_func = 'Single czi'
         self.curr_czi = None
         self.curr_read_channel = 2
         self.curr_look_channel = 1
@@ -503,10 +503,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.set_channels()
             self.sub_func_list.addItems(look_funcs)
             
-        elif chosen_func == 'Full function':
+        elif chosen_func == 'Full directory':
             self.browse_czi()
             self.set_channels()
-            self.sub_func_list.addItem('Full function')
+            self.sub_func_list.addItem('Full directory')
             
             
     # select browse
@@ -1290,21 +1290,36 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         self.rgb_split_gui()
         self.pic_split_gui()
 
-    def coords_of_czi_gui(self):
+    def czi_to_coords_gui(self):
         train_name = 'yolo_models/' + self.modelname_display.text()
         train_path = data_path/train_name
         model = YOLO(train_path)
-        self.coords_of_czi = main.czi_to_coords_gui(data_path, self.curr_czi, self.curr_read_channel, int(self.curr_confi_min.text()), int(self.curr_confi_max.text()), model, self.modelname_display.text())
+        self.coords_of_czi, self.img_arr_list_read, self.img_id_list_read = main.czi_to_coords_gui(data_path, self.curr_czi, self.curr_read_channel, int(self.curr_confi_min.text()), int(self.curr_confi_max.text()), model, self.modelname_display.text())
+        print('saved coords of', str(self.curr_czi))
         return
+        
+    def coords_to_timeseries_gui(self):
+        db.drop_table('timeseries')
+        self.timeseries_look = main.coords_to_timeseries_gui(data_path, self.curr_czi, self.curr_look_channel, self.curr_read_channel, self.curr_radius.value(), self.curr_timespan.value(), self.class_labels)
+        self.save_data()
+        print('saved timeseries of', self.curr_czi, 'with radius', str(self.curr_radius.value()))
+        
+        return
+    
         
     def czi_to_series_gui(self):
         self.set_channels()
-        modelname = self.modelname_display.text()
-        train_name = 'yolo_models/' + modelname
-        train_path = data_path/train_name
-        model = YOLO(train_path)
- 
-        main.czi_to_timeseries_gui(data_path, self.curr_czi, self.curr_read_channel, self.curr_look_channel, int(self.curr_confi_min.text()), int(self.curr_confi_max.text()), model, self.modelname_display.text(), self.class_labels, self.curr_radius.value(), self.curr_timespan.value())
+        # modelname = self.modelname_display.text()
+        # train_name = 'yolo_models/' + modelname
+        # train_path = data_path/train_name
+        # model = YOLO(train_path)
+        self.czi_to_coords_gui() 
+        self.coords_to_timeseries_gui()
+        
+        # coords_czi_read = read_areas.timespan_czi(self.img_arr_list_read, self.img_id_list_read, self.curr_radius.value(), self.curr_timespan.value(), self.class_labels, self.curr_czi, int(self.curr_look_channel), int(self.curr_read_channel), self.display_date.text())
+        # print('detected points : ', len(coords_czi_read))
+
+        # main.czi_to_timeseries_gui(data_path, self.curr_czi, self.curr_read_channel, self.curr_look_channel, int(self.curr_confi_min.text()), int(self.curr_confi_max.text()), model, self.modelname_display.text(), self.class_labels, self.curr_radius.value(), self.curr_timespan.value())
         self.save_data()
         return        
 
@@ -1368,20 +1383,20 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
         czi_here = asczi.CziFile(str(self.czi_path))
         czi_part, _ = czi_here.read_image()
         imgarr_all_read = czi_part[0, 0, :, int(self.curr_read_channel)-1, 0, :, :]
-        imgarr_all_look = czi_part[0, 0, :, int(self.curr_look_channel)-1, 0, :, :]
+        # imgarr_all_look = czi_part[0, 0, :, int(self.curr_look_channel)-1, 0, :, :]
         
         img_list_read = []
-        img_list_look = []
+        # img_list_look = []
         
         for img in imgarr_all_read:
             img_list_read.append(img)
 
-        for img in imgarr_all_look:
-            img_list_look.append(img)
+        # for img in imgarr_all_look:
+        #     img_list_look.append(img)
         
-        img_id_list = db.img_ids_by_channel(self.curr_czi, int(self.curr_read_channel))
+        self.img_id_list_read = db.img_ids_by_channel(self.curr_czi, int(self.curr_read_channel))
         
-        coords_czi_read = read_areas.timespan_czi(img_list_look, img_id_list, self.curr_radius.value(), self.curr_timespan.value(), self.class_labels, self.curr_czi, int(self.curr_look_channel), int(self.curr_read_channel), self.display_date.text())
+        coords_czi_read = read_areas.timespan_czi(self.img_arr_list_read, self.img_id_list_read, self.curr_radius.value(), self.curr_timespan.value(), self.class_labels, self.curr_czi, int(self.curr_look_channel), int(self.curr_read_channel), self.display_date.text())
         print('detected points : ', len(coords_czi_read))
         return
 
@@ -1438,7 +1453,10 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.czi_to_series_gui()
         
         elif chosen_func == 'czi to coords':
-            self.coords_of_czi_gui()
+            self.czi_to_coords_gui()
+            
+        elif chosen_func == 'coords to timeseries':
+            self.coords_to_timeseries_gui()
             
         elif chosen_func == 'czi to tiles':
             self.czi_to_tiles_gui()   
@@ -1476,7 +1494,7 @@ class MainWindow(qwid.QMainWindow):     # to start window and use functions on s
             self.fulltime_area_gui()
             self.plot_series_gui()
 
-        elif chosen_func == 'Full function':
+        elif chosen_func == 'Full directory':
             self.full_func_gui()
         
 

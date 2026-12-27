@@ -14,13 +14,15 @@ import numpy as np
 # import torch
 from openpyxl import Workbook
 import datetime
+import gc
 
 # create directories
 
 path = Path(__file__).resolve().parent.parent
 sys.path.append(str(path))
 programs = path/'programs/'
-data_path = path/'data/'
+data_path = path/'data'
+db_name = 'czi_imgs_tiles'
 
 # import own programs
 
@@ -33,11 +35,12 @@ import programs.coords.coords as coords
 import programs.read_areas.read_areas as read_areas
 
 
-czi_name = 'B2+CTRL_d2x2-FAv-Spy650.czi'
+czi_name = 'B3+CHIR_d2x2-FAv-Spy650.czi'
 read_channel = 2
 look_channel = 1
-confi = 51
-modelname = 'withoutB23_60.pt'
+confi_min = 45
+confi_max = 55
+modelname = 'model_final.pt'
 train_name = 'yolo_models/' + modelname
 train_path = data_path/train_name
 model = YOLO(train_path)
@@ -208,7 +211,7 @@ def list_imgs(tiem, imgarr_all, czi_name, czi_id, channel):
     try:
         for t in range(tiem):
             img = imgarr_all[t]*42
-            img_name = ('pic_'+str(int(t+1)).zfill(4))
+            img_name = ('frame_'+str(int(t+1)).zfill(4))
             db.new_img(img_name, channel, t, czi_name, czi_id)
             img_here = tuple([czi_name, channel, img_name])
             img_id = db.get_img_id(img_here)
@@ -218,7 +221,7 @@ def list_imgs(tiem, imgarr_all, czi_name, czi_id, channel):
     except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError, IndexError, mysql.connector.errors.DatabaseError, mysql.connector.errors.InternalError):
         for t in range(tiem):
             img = imgarr_all[t]*10
-            img_name = ('pic_'+str(int(t+1)).zfill(4))
+            img_name = ('frame_'+str(int(t+1)).zfill(4))
             img_here = tuple([czi_name, channel, img_name])
             img_id = db.get_img_id(img_here)
             img_list.append(img)
@@ -584,42 +587,44 @@ def coords_main_gui(data_path, czi_name, channel):
 
 # czi_name = 'B2+CTRL_d2x2-FAv-Spy650.czi'
 
-def czi_to_coords_gui(data_path, czi_name, channel, confi, model, modelname):
+def czi_to_coords_gui(data_path, czi_name, read_channel, confi_min, confi_max, model, modelname):
 
-    rgb_list = []
-
-    rgb_path = data_path/(f'small_data/rgb_data/{czi_name}/channel_{read_channel}') 
+    czi_path = data_path/'czi_data'/str(czi_name)
+    czi_here = asczi.CziFile(str(czi_path))
     
-    pic_list = sorted(os.listdir(rgb_path))
-    img_id_list = db.img_ids_by_channel(czi_name, read_channel)
-
-    for frame_name in pic_list:
-        	pic_path = rgb_path/frame_name
-        	pic_here = np.array(Image.open(pic_path))
-        	rgb_list.append(pic_here)
+    try:
+        db.new_czi(czi_name, czi_here)
         
+    except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError):
+        print('already saved czi')
+    
+    tiem = czi_here.get_dims_shape()[0]['T'][1]
+    czi_part, _ = czi_here.read_image()
+    imgarr_all = list(czi_part[0, 0, :, (int(read_channel)-1), 0, :, ])  # correct (69, 1557, 2290)
+    czi_id = db.get_czis_id(czi_name)
+    
+    img_list_read, img_id_list_read = list_imgs(tiem, imgarr_all, czi_name, czi_id, read_channel)
+    
+    rgb_list = rgb_split.rgb_split(img_list_read)    # arrays
+    
+    # state: large image in rgb
+    
     splitted_img_list = []
-
     
     for t in range(len(rgb_list)):
         try:
             img = rgb_list[t]
-            img_id = img_id_list[t]
-        
-            splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, channel, img_id) # , img_id
-        
-            # db.set_img_czi(img_id, czi_id)
+            img_id = img_id_list_read[t]
+            splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, read_channel, img_id)
             splitted_img_list.append([splitted, img_id])       # splitted = all_splitted of img
+            
         except mysql.connector.errors.IntegrityError:
-            # print('already splitted')
-            # or load from db
             img = rgb_list[t]
-            img_id = img_id_list[t]
-            splitted, tile_coords_all = pic_split.create_image_exist(img, img_id, channel)
+            img_id = img_id_list_read[t]
+            splitted, tile_coords_all = pic_split.create_image_exist(img, img_id, read_channel)
             tile_names = db.get_tiles_from_image(img_id)
             splitted_img_list.append([splitted, img_id])
-            # tile_coords_all = db.get_tile_coords(img_id)
-
+    
     # state: tiles in rgb
     
     tile_basics = []
@@ -627,13 +632,9 @@ def czi_to_coords_gui(data_path, czi_name, channel, confi, model, modelname):
         tile_basics.append([tile_names[n], tile_coords_all[n]])   # same format in czi
     
     # yolo-part
-    
-    need_conf = int(confi)/100
 
-    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, modelname, need_conf, class_labels, czi_name)    # needs array
-    # maybe need all_splitted again
-    print('basic coords read')
-    print('now sorting them')
+    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, modelname, confi_min, confi_max, class_labels, czi_name)    # needs array
+    # list of [tile_name, [new_point_list]]
     
     coords_by_img = []
     
@@ -647,17 +648,97 @@ def czi_to_coords_gui(data_path, czi_name, channel, confi, model, modelname):
     
     # cut doubles
     for img in coords_by_img:       # ==in range 67
-        for c in range(len(img) - 1, 0, -1):       # c = any coord_pair
-            if img[c][1][0] in range(img[c-1][1][0]-50,img[c-1][1][0]+50) and img[c][1][1] in range(img[c-1][1][1]-50,img[c-1][1][1]+50):
-                del(img[c])
+            for c in range(len(img) - 1, 0, -1):       # c = any coord_pair
+                if img[c][1][0] in range(img[c-1][1][0]-50,img[c-1][1][0]+50) and img[c][1][1] in range(img[c-1][1][1]-50,img[c-1][1][1]+50):
+                    print(img[c])
+                    del(img[c])
+    
+    coords_of_all = []
+    
+    i = 1
+    for coordlist in coords_by_img:
+        for c in coordlist:
+            try:
+                db.new_point(c[0], c[1], c[2], c[3], c[4], c[5])
+                coords_of_all.append(c)
+            except mysql.connector.errors.IntegrityError:
+                print('already saved point ', i)
+                i += 1
+                break
                 
-    return(coords_by_img)
+    db.create_table_points()
+    
+    return(coords_of_all, img_list_read, img_id_list_read)
     print('finished coords from', czi_name)
 
 
 
+def coords_to_timeseries_gui(data_path, czi_name, look_channel, read_channel, radius, timespan, class_labels):
+    
+    czi_path = data_path/'czi_data'/str(czi_name)
+    czi_here = asczi.CziFile(str(czi_path))
+    
+    try:
+        db.new_czi(czi_name, czi_here)
+        
+    except (mysql.connector.errors.ProgrammingError, mysql.connector.errors.IntegrityError):
+        print('already saved czi')
+    
+    tiem = czi_here.get_dims_shape()[0]['T'][1]
+    czi_part, _ = czi_here.read_image()
+    czi_id = db.get_czis_id(czi_name)
+    
+    coords_of_all = db.coords_from_czi(czi_name)
+    
+    imgarr_read = list(czi_part[0, 0, :, (int(read_channel)-1), 0, :, ])
+    imgarr_look = list(czi_part[0, 0, :, (int(look_channel)-1), 0, :, ])
+    img_list_read, img_id_list_read = list_imgs(tiem, imgarr_read, czi_name, czi_id, read_channel)
+    img_list_look, img_id_list_look = list_imgs(tiem, imgarr_look, czi_name, czi_id, look_channel)
 
-def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan, czi_img_area):
+    radius = int(radius)
+    timeseries_read = read_areas.area_fulltime_czi(img_list_read, radius, img_id_list_read, czi_name, read_channel, read_channel)
+    timeseries_look = read_areas.area_fulltime_czi(img_list_look, radius, img_id_list_look, czi_name, read_channel, look_channel)
+
+    csv_name_base = str(data_path/('timeseries/timeseries_' + czi_name[:-4] + '_'))
+    today = datetime.datetime.today().strftime('%Y%m%d')
+    slide_types = ['info', 'channel_read', 'channel_look']
+
+    # xlsx
+    wb = Workbook()
+    wb.remove(wb.active)    # del 'Sheet'
+    point_id_list = db.get_csv_point_list(czi_name)
+    for slide_name in slide_types:
+        if slide_name == 'info': 
+            ws_info = wb.create_sheet(slide_name)
+            ws_info.append(['point id', 'czi', 'frame', 'coord x','y', 'type', 'confidence', 'rating'])
+            point_list = db.points_for_list(czi_name)
+            for point_id, point in zip(point_id_list, point_list):
+                ws_info.append([point_id] + point)
+        
+        elif slide_name == 'channel_read': 
+            ws_read = wb.create_sheet(slide_name)
+            ws_read.append(['point id', 'coord x','y', 'grey values'])
+            for point_id, coord, row in zip(point_id_list, coords_of_all, timeseries_read):
+                german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
+                ws_read.append([point_id, coord[0] , coord[1]] + german_row)
+            
+        elif slide_name == 'channel_look': 
+            ws_look = wb.create_sheet(slide_name)
+            ws_look.append(['point id', 'coord x','y', 'grey values'])
+            for point_id, coord, row in zip(point_id_list, coords_of_all, timeseries_look):
+                german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
+                ws_look.append([point_id, coord[0] , coord[1]] + german_row)
+    wb.save(str(csv_name_base + today + '.xlsx'))
+
+    read_areas.timespan_czi(img_list_read, img_id_list_read, radius, timespan, class_labels, czi_name, 'read' , read_channel, today)
+    read_areas.timespan_czi(img_list_look, img_id_list_read, radius, timespan, class_labels, czi_name, 'look' , read_channel, today)         
+    
+    gc.collect()
+    return(timeseries_look)
+
+
+
+def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi_min, confi_max, model, modelname, class_labels, radius, timespan, czi_img_area):
     
     czi_path = data_path/'czi_data'/str(czi_name)
     czi_here = asczi.CziFile(str(czi_path))
@@ -679,20 +760,15 @@ def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, mode
         try:
             img = rgb_list[t]
             img_id = img_id_list[t]
-        
-            splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, read_channel, img_id) # , img_id
-        
-            # db.set_img_czi(img_id, czi_id)
+            splitted, tile_names, tile_coords_all = pic_split.tiles_from_czi(img, czi_name, read_channel, img_id)
             splitted_img_list.append([splitted, img_id])       # splitted = all_splitted of img
+            
         except mysql.connector.errors.IntegrityError:
-            # print('already splitted')
-            # or load from db
             img = rgb_list[t]
             img_id = img_id_list[t]
             splitted, tile_coords_all = pic_split.create_image_exist(img, img_id, read_channel)
             tile_names = db.get_tiles_from_image(img_id)
             splitted_img_list.append([splitted, img_id])
-            # tile_coords_all = db.get_tile_coords(img_id)
     
     # state: tiles in rgb
     
@@ -701,14 +777,12 @@ def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, mode
         tile_basics.append([tile_names[n], tile_coords_all[n]])   # same format in czi
     
     # yolo-part
-    
-    need_conf = int(confi)/100
 
-    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, need_conf, class_labels)    # needs array
-    # maybe need all_splitted again
-    print('basic coords read')
-    print('now sorting them')
+    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, modelname, confi_min, confi_max, class_labels, czi_name)    # needs array
+    # list of [tile_name, [new_point_list]]
+    
     coords_by_img = []
+    
     for img in range(len(results_imgs)):
         full_img_coords = []
         for tile in range(len(results_imgs[img])):
@@ -716,12 +790,28 @@ def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, mode
             full_img_coords = full_img_coords + list(tile_coords)
         img_coords_sorted = sorted(full_img_coords, key=lambda full_img_coords : full_img_coords[1])
         coords_by_img.append(img_coords_sorted)
-            
+    
     # cut doubles
     for img in coords_by_img:       # ==in range 67
-        for c in range(len(img) - 1, 0, -1):       # c = any coord_pair
-            if img[c][0] in range(img[c-1][0]-50,img[c-1][0]+50) and img[c][1] in range(img[c-1][1]-50,img[c-1][1]+50):
-                del(img[c])
+            for c in range(len(img) - 1, 0, -1):       # c = any coord_pair
+                if img[c][1][0] in range(img[c-1][1][0]-50,img[c-1][1][0]+50) and img[c][1][1] in range(img[c-1][1][1]-50,img[c-1][1][1]+50):
+                    print(img[c])
+                    del(img[c])
+    
+    coords_of_all = []
+    
+    i = 1
+    for coordlist in coords_by_img:
+        for c in coordlist:
+            try:
+                db.new_point(c[0], c[1], c[2], c[3], c[4], c[5])
+                coords_of_all.append(c)
+            except mysql.connector.errors.IntegrityError:
+                print('already saved point ', i)
+                i += 1
+                break
+                
+    db.create_table_points()
     
     print('finished coords from', czi_name)
     # other channel
@@ -744,7 +834,7 @@ def czi_to_area_gui(data_path, czi_name, read_channel, look_channel, confi, mode
 
 
 
-def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi, model, modelname, class_labels, radius, timespan):
+def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi_min, confi_max, model, modelname, class_labels, radius, timespan):
     
     czi_path = data_path/'czi_data'/str(czi_name)
     czi_here = asczi.CziFile(str(czi_path))
@@ -790,9 +880,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     
     # yolo-part
 
-    need_conf = int(confi)/100
-
-    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, modelname, need_conf, class_labels, czi_name)    # needs array
+    results_imgs = coords.img_coords_list(splitted_img_list, tile_basics, model, modelname, confi_min, confi_max, class_labels, czi_name)    # needs array
     # list of [tile_name, [new_point_list]]
     
     coords_by_img = []
@@ -821,7 +909,7 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
                 db.new_point(c[0], c[1], c[2], c[3], c[4], c[5])
                 coords_of_all.append(c)
             except mysql.connector.errors.IntegrityError:
-                print('already saved img ', i)
+                print('already saved point ', i)
                 i += 1
                 break
                 
@@ -843,18 +931,18 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
     timeseries_read = read_areas.area_fulltime_czi(img_list_read, radius, img_id_list_read, czi_name, read_channel, read_channel)
     timeseries_look = read_areas.area_fulltime_czi(img_list_look, radius, img_id_list_look, czi_name, read_channel, look_channel)
 
-    csv_name_base = str(data_path/('timeseries_' + czi_name[:-4] + '_'))
+    csv_name_base = str(data_path/('timeseries/timeseries_' + czi_name[:-4] + '_'))
     today = datetime.datetime.today().strftime('%Y%m%d')
     slide_types = ['info', 'channel_read', 'channel_look']
 
     # xlsx
     wb = Workbook()
-    wb.remove(wb.active)
+    wb.remove(wb.active)    # del 'Sheet'
     point_id_list = db.get_csv_point_list(czi_name)
     for slide_name in slide_types:
         if slide_name == 'info': 
             ws_info = wb.create_sheet(slide_name)
-            ws_info.append(['point id', 'coord x','y', 'type', 'confidence', 'frame'])
+            ws_info.append(['point id', 'czi', 'frame', 'coord x','y', 'type', 'confidence', 'rating'])
             point_list = db.points_for_list(czi_name)
             for point_id, point in zip(point_id_list, point_list):
                 ws_info.append([point_id] + point)
@@ -872,13 +960,15 @@ def czi_to_timeseries_gui(data_path, czi_name, read_channel, look_channel, confi
             for point_id, coord, row in zip(point_id_list, coords_of_all, timeseries_look):
                 german_row = [f'{x:.2f}'.replace('.', ',') for x in row]    # for german | . to , | , to ;
                 ws_look.append([point_id, coord[1][0] , coord[1][1]] + german_row)
-    wb.save(str(csv_name_base + 'point_data_' + today + '.xlsx'))
+    wb.save(str(csv_name_base + today + '.xlsx'))
 
     read_areas.timespan_czi(img_list_read, img_id_list_read, radius, timespan, class_labels, czi_name, 'read' , read_channel, today)
     read_areas.timespan_czi(img_list_look, img_id_list_read, radius, timespan, class_labels, czi_name, 'look' , read_channel, today)        
     
+    
+    
     print('saved ', czi_name)
-    # db.all_db_csv(data_path)
+    gc.collect()
     return(timeseries_look)
 
 
