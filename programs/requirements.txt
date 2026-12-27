@@ -1,11 +1,13 @@
-torch
-numpy
-pathlib
-os
-aicspylibczi
-opencv
-PIL
-sqlite3
-math
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu
+torchvision==0.20.1+cpu
+PyQt5
 ultralytics
-sys
+numpy
+aicspylibczi
+matplotlib
+openpyxl
+mysql-connector-python
+czifile
+opencv-python-headless
+pillow

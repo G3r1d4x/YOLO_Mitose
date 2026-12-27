@@ -1,0 +1,446 @@
+working
+
+NAME: 
+
+
+
+
+
+
+
+
+
+
+here
+
+4
+docker ps
+
+CONTAINER ID   IMAGE       COMMAND                  CREATED             STATUS                       PORTS                                                    NAMES
+68c4e51b90ef   mysql:8.4   "docker-entrypoint.s…"   About an hour ago   Up About an hour (healthy)   0.0.0.0:3306->3306/tcp, [::]:3306->3306/tcp, 33060/tcp   ma_program-mysql-1
+
+5
+docker exec -it ma_program-mysql-1 mysql -u root -p -e "SHOW DATABASES; SELECT user, host FROM mysql.user WHERE user='local_user';"
+
++--------------------+
+| Database           |
++--------------------+
+| czi_imgs_tiles     |
+| information_schema |
+| mysql              |
+| performance_schema |
+| sys                |
++--------------------+
++------------+------+
+| user       | host |
++------------+------+
+| local_user | %    |
++------------+------+
+
+should be 2 local_user rows
+
+6
+docker exec -it ma_program-mysql-1 mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS czi_imgs_tiles; CREATE USER IF NOT EXISTS 'local_user'@'localhost'; CREATE USER IF NOT EXISTS 'local_user'@'172.18.0.1'; GRANT ALL ON czi_imgs_tiles.* TO'local_user'@'localhost'; GRANT ALL ON czi_imgs_tiles.* TO'local_user'@'172.18.0.1';"
+
+prints nothing, works
+
+7 dump
+
+
+
+
+
+8
+docker exec -it ma_program-mysql-1 mysql -u root -p -e "SHOW GRANTS FOR 'local_user'@'172.18.0.1'; SHOW TABLES FROM czi_imgs_tiles;"
+
++-------------------------------------------------------------------------+
+| Grants for local_user@172.18.0.1                                        |
++-------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `local_user`@`172.18.0.1`                         |
+| GRANT ALL PRIVILEGES ON `czi_imgs_tiles`.* TO `local_user`@`172.18.0.1` |
++-------------------------------------------------------------------------+
++--------------------------+
+| Tables_in_czi_imgs_tiles |
++--------------------------+
+| czis                     |
+| images                   |
+| points                   |
+| tiles                    |
+| timeseries               |
++--------------------------+
+
+
+
+WORKS
+IT LIIIIIIIVES!!!!!!!!!!!!!
+
+
+
+path here
+gui/main
+path = Path(__file__).resolve().parent.parent
+sys.path.append(str(path))
+programs = path/'programs/'
+data_path = path/'data'
+db_name = 'czi_imgs_tiles'
+
+subs
+path = Path(__file__).resolve().parent.parent.parent
+programs = path/'programs/'
+data_path = path/'data'
+
+in coords.img_coords_list
+device = 'cpu'
+
+
+
+Dockerfile
+
+FROM python:3.10-slim
+WORKDIR /usr/src/app
+
+RUN apt-get update && apt-get install -y --no-install-recommends default-mysql-client \
+    libgl1 \
+    libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY programs programs
+CMD ["python", "gui.py"]
+
+
+in docker-compose
+
+  app:
+    build:
+      context: . # build here, same directory # builds everything, .dockerignore file to exclude
+      # args:
+        # HTTP_PROXY: http://webproxy.krz.uni-jena.de:80
+        # HTTPS_PROXY: http://webproxy.krz.uni-jena.de:80
+
+
+
+container was 10GB
+
+docker system prune
+
+Dockerfile here added
+RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu # the smaller CPU torch
+
+to optimize for CDU, not GPU
+ 
+
+
+failed to solve: process "/bin/sh -c pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu # the smaller CPU torch" did not complete successfully: exit code: 1
+
+
+now need popout window for graphics
+
+works with docker fix
+
+
+
+25.12.
+
+points get confi 0
+
+reads point rating
+db.confi_of_point works
+was small error
+
+
+Load event needs to load new list, now show only uses this list
+
+print(self.curr_ind)
+print(self.curr_ind_ind)
+
+self.curr_ind_ind -= 1
+if self.curr_ind_ind == -1:
+    self.curr_ind_ind = len(self.event_ids_list)-1
+
+self.curr_ind = self.event_ids_list[self.curr_ind_ind]
+
+print(self.curr_ind)
+print(self.curr_ind_ind)
+
+20
+19
+19
+18
+
+self.curr_ind = int(point_text.split(',')[0])-1
+
+
+or the problem: first skip is always +1
+could need a prev global 
+self.first_check = 0
+
+if self.first_check == 0:
+	somehow fixed
+
+
+print(self.curr_ind_ind)
+print(self.curr_ind)
+
+self.curr_ind_ind += 1
+if self.curr_ind_ind == len(self.event_ids_list):
+    self.curr_ind_ind = 0
+
+self.curr_ind = self.event_ids_list[self.curr_ind_ind-1]
+
+print(self.curr_ind_ind)
+print(self.curr_ind)
+
+14
+38
+15
+40
+15
+40
+16
+41
+
+if self.check_first_skip == 0:
+            self.curr_ind -= 1
+            self.check_first_skip += 1
+
+didnt work
+
+
+self.curr_ind = self.event_ids_list[self.curr_ind_ind]-1
+works
+
+
+
+
+filter type and rating, only in list
+self.display_labels
+self.display_rates
+
+self.class_labels
+self.class_rates
+
+
+label=
+type_of_coord(coord, img_id)
+type_of_point(point_id)
+
+rate=
+rating_of_coord(coord, img_id)
+rating_of_point(point_id)
+
+load_curr_event has
+self.coord = [int(point_text.split(',')[1]), int(point_text.split(',')[2])]
+self.get_img_id_read
+	self.curr_img_id_read
+
+if label in self.class_labels AND rate in self.class_rates
+
+
+add to criteria in load_events
+
+
+
+
+CHANGES:
+
+in load_events
+
+for l in self.event_list:
+            if l[5] >= int(self.curr_confi_min.text()) and l[5] <= int(self.curr_confi_max.text()) and l[4] in self.class_labels and str(l[6]) in self.class_rates:
+                self.event_name_list.append(str(l)[1:-1])
+                self.event_ids_list.append(int(l[0]))
+
+in load_curr_event
+
+self.curr_ind = int(point_text.split(',')[0])-1
+self.curr_ind_ind = self.event_name_list.index(self.curr_event) 
+        
+in change_coord
+self.curr_ind = self.event_ids_list[self.curr_ind_ind]-1
+
+
+
+
+
+
+last todo:
+
+save coords during the main czi_to_timeseries
+
+build own in 'czi to coords'
+already in
+self.coords_of_czi = czi_to_coords_gui
+changed to return coords_of_all
+
+coords_to_timeseries part needs:
+data_path	-
+czi_name	-	
+read_channel	-
+look_channel	-
+radius		-		
+timespan	-
+class_labels	- list
+img_list_read	-
+img_list_look	-
+img_id_list_read	-
+img_id_list_look	-
+
+
+already in czi_to_coords
+coords_of_all, img_list_read, img_id_list_read
+
+already in self
+data_path, self.curr_czi, self.curr_read_channel, self.curr_look_channel, 
+self.curr_radius, self.curr_timespan, self.display_labels
+
+
+coords_to_timeseries_gui(data_path, czi_name, look_channel, read_channel, radius, timespan, class_labels, coords_of_all, img_list_read, img_id_list_read)
+
+
+in gui: coords_to_timeseries_gui(data_path, self.curr_czi, self.curr_look_channel, self.curr_read_channel, self.curr_radius, self.curr_timespan, self.display_labels, self.coords_of_czi, self.img_arr_list_read, self.img_id_list_read)
+
+
+needs to get
+img_list_read, img_id_list_read = list_imgs(tiem, imgarr_all, czi_name, czi_id, read_channel)
+
+
+
+full_function = 
+self.coords_of_czi_gui() + self.coords_to_timeseries_gui()
+
+in gui has no output
+in main works with output
+	print in read_areas.area_fulltime_czi
+
+
+look_points_list to load coordinates
+coords_of_all = db.points_for_list(czi_name)
+
+coords_from_czi(czi_name)
+
+try:
+        query = """
+            SELECT xp, yp
+            FROM points
+            WHERE czi_name = %s;
+        """
+        cur.execute(query, (czi_name,))
+        rows = list(cur.fetchall())         # list of tupels
+        rows.sort()                     # sorts by x
+        conn.commit()
+        return rows
+    except:
+        print('Not in database')
+
+
+
+after czi_to_coords_gui already/still series
+need to reset them inbetween
+db.drop_table('timeseries')
+	keeps coordinates
+
+
+comparison test
+after czi to coords once
+read different radius, larger first
+radius 7
+
+radius 2
+
+timespan 2
+
+coords stay same, look plot or xlsx
+works when changing radius, not timespan (bc its only for display, not reading)
+
+when closing and opening (reads from db)
+
+works
+
+
+last problem
+doesnt save timespan in csv
+needs a read_areas.timespan_czi(img_list, img_id_list, radius, timespan, class_labels, czi_name, channel_name, read_channel, date)
+
+already in self.timespan_czi_gui
+
+read_areas.timespan_czi change
+(read_channel, look_channel)
+channel_names = ['read', 'look']
+
+problem 
+id_read = db.img_id_by_channel_time(czi_name, channel, frame) = []
+
+doesnt get the look
+
+img_list_look exists
+timeseries_look = read_areas.area_fulltime_czi works
+all_timeseries = []
+    coords_by_img = db.coords_by_image(czi_name, read_channel)
+    for i in range(int(len(coords_by_img))):
+        img_id = img_ids[i]
+        coordis = coords_by_img[i]
+        for c in coordis:
+            c = list(c)
+            area_in_fulltime = timeseries_of_coord(c, img_list, radius, img_id, czi_name, channel_name)
+            all_timeseries.append(area_in_fulltime)
+    return(all_timeseries)
+
+
+using read_areas.area_timespan_czi(img_list, img_id_list, radius, timespan, class_labels, czi_name, channel_name, read_channel, look_channel, today):
+    all_timeseries = []
+    coords_by_img = db.coords_by_image(czi_name, read_channel)
+    for i in range(int(len(coords_by_img))):
+        coordis = coords_by_img[i]
+        for c in coordis:
+            c = list(c)
+            area_in_fulltime = timespan_area(c, img_list, radius, i, timespan, czi_name, 'look', read_channel, today)
+            all_timeseries.append(area_in_fulltime)
+
+
+checking in timespan_czi to find db error
+db.points_in_img(frame)
+	needs img_id_list_read
+
+db.img_id_by_channel_time
+	needs channel_nr of read
+	look_channel out of variables
+
+db.type_of_coord
+
+changed frame to i
+works
+
+next problem:
+xlsx sorts x values in timeseries sheets
+
+coords_of_all = db.coords_from_czi(czi_name) is sorted
+
+
+
+
+CHANGES:
+
+main.py
+got coord_to_timeseries_gui
+working with 
+coords_of_all = db.coords_from_czi(czi_name)
+
+
+gui.py
+czi_to_series_gui
+self.coords_of_czi_gui() + self.coords_to_timeseries_gui()
+
+added func options
+coords_to_timeseries
+db.drop_table('timeseries') to load new
+overwrites the xlsx
+
+database.py
+coords_from_czi	took out sort
+
+read_areas.py
+timespan_czi writes both channels
+
+

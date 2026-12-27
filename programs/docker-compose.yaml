@@ -18,34 +18,41 @@ services: # individual containers for parts
       MYSQL_PASSWORD: wordpass
 
     ports: 
-      - "3307:3306" #  lists with -
+      - "3306:3306" #  lists with -
 
     volumes:
       - mysql-data:/var/lib/mysql
+      
+    healthcheck:                      # <-- added
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-pwordpass"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
 
 
   app:
     build:
       context: . # build here, same directory # builds everything, .dockerignore file to exclude
-      args:
-        HTTP_PROXY: http://webproxy.krz.uni-jena.de:80
-        HTTPS_PROXY: http://webproxy.krz.uni-jena.de:80
+      # args:
+        # HTTP_PROXY: http://webproxy.krz.uni-jena.de:80
+        # HTTPS_PROXY: http://webproxy.krz.uni-jena.de:80
     container_name: yolo_mitosis_dock # still used name
 
     depends_on:
       - mysql
       
-    working_dir: /YOLO_Mitosis
+    working_dir: /MA_Program
 
     volumes: # data shared outside/around container
-      - .:/YOLO_Mitosis
+      - .:/MA_Program
       - /tmp/-X11-unix:/tmp/.X11-unix
 
     environment:
       - DISPLAY=${DISPLAY}
 
-    command: python programs/GUI/gui.py # runs automatic
+    command: python programs/gui.py # runs automatic
 
     # networks:
       # - backend-networks
@@ -62,4 +69,3 @@ volumes:
 # networks:
   # backend-network:
     # driver: bridge
-
